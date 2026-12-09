@@ -400,7 +400,7 @@ input[type="range"]{
  <div>
   <h1>FOCUS OS</h1>
   <small>Focus. Track. Improve.</small>
-  <div class="version">v1.0.3</div>
+  <div class="version">v1.0.4</div>
  </div>
  <div class="controls">
   <button id="langBtn" onclick="toggleLang()">EN</button>
@@ -454,9 +454,9 @@ input[type="range"]{
 
  <div class="presets">
   <button onclick="setPreset(300)" data-minutes="5"></button>
+  <button onclick="setPreset(600)" data-minutes="10"></button>
   <button onclick="setPreset(900)" data-minutes="15"></button>
-  <button onclick="setPreset(1500)" data-minutes="25"></button>
-  <button onclick="setPreset(3000)" data-minutes="50"></button>
+  <button onclick="setPreset(1800)" data-minutes="30"></button>
  </div>
 
  <label for="category" data-t="category"></label>
@@ -544,7 +544,7 @@ input[type="range"]{
 "use strict";
 
 const KEY="focus_os_v1";
-const VERSION="1.0.3";
+const VERSION="1.0.4";
 const MAX_SECONDS=10800;
 const ROW_HEIGHT=40;
 const $=id=>document.getElementById(id);
