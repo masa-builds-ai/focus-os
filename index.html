@@ -93,9 +93,9 @@ button:disabled{opacity:.4;cursor:default}
 }
 .timer{
  position:relative;
- width:230px;
- height:230px;
- margin:24px auto;
+ width:200px;
+ height:200px;
+ margin:16px auto;
 }
 .timer svg{
  width:100%;
@@ -144,7 +144,7 @@ input,select{
 }
 .actions{
  display:grid;
- grid-template-columns:2fr 1fr;
+ grid-template-columns:repeat(2,minmax(0,1fr));
  gap:8px;
  margin-top:14px;
 }
@@ -229,6 +229,46 @@ input,select{
 }
 .tools{display:flex;gap:8px}
 .tools button{flex:1;font-size:12px}
+.sound-row{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+}
+.sound-row button{
+ min-width:70px;
+ border-radius:999px;
+ font-size:12px;
+ padding:8px 12px;
+ font-weight:700;
+}
+.sound-row label{
+ margin:0;
+ font-size:14px;
+ color:var(--text);
+}
+.sound-enabled{
+ background:var(--text);
+ color:var(--bg);
+}
+.volume-label{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+input[type="range"]{
+ padding:0;
+ border:0;
+ background:transparent;
+ accent-color:var(--accent);
+ min-height:32px;
+}
+.sound-hint{
+ font-size:12px;
+ color:var(--muted);
+ line-height:1.6;
+ margin:12px 0 0;
+}
 .footer{
  text-align:center;
  margin-top:30px;
@@ -262,7 +302,7 @@ input,select{
  <div>
   <h1>FOCUS OS</h1>
   <small>Focus. Track. Improve.</small>
-  <div class="version">v1.0.0</div>
+  <div class="version">v1.0.2</div>
  </div>
  <div class="controls">
   <button id="langBtn" onclick="toggleLang()">EN</button>
@@ -288,6 +328,12 @@ input,select{
   </div>
  </div>
 
+ <div class="actions">
+  <button class="primary" id="startBtn" onclick="toggleTimer()"></button>
+  <button id="resetBtn" onclick="resetTimer()" data-t="reset"></button>
+ </div>
+ <button class="full" id="finishBtn" onclick="finishEarly()" data-t="finish"></button>
+
  <label for="duration" data-t="duration"></label>
  <input id="duration" type="number" min="1" max="180" step="1" inputmode="numeric" onchange="changeDuration()">
 
@@ -296,12 +342,6 @@ input,select{
 
  <label for="note" data-t="note"></label>
  <input id="note" maxlength="200" oninput="changeNote()">
-
- <div class="actions">
-  <button class="primary" id="startBtn" onclick="toggleTimer()"></button>
-  <button id="resetBtn" onclick="resetTimer()" data-t="reset"></button>
- </div>
- <button class="full" id="finishBtn" onclick="finishEarly()" data-t="finish"></button>
 </section>
 
 <section class="section">
@@ -333,6 +373,32 @@ input,select{
 </section>
 
 <section class="section">
+ <h2 data-t="soundSettings"></h2>
+ <div class="card">
+  <div class="sound-row">
+   <label for="soundToggle" data-t="alarmSound"></label>
+   <button id="soundToggle" onclick="toggleSound()"></button>
+  </div>
+
+  <label for="soundType" data-t="soundType"></label>
+  <select id="soundType" onchange="changeSoundType()">
+   <option value="bell" data-t="bell"></option>
+   <option value="digital" data-t="digital"></option>
+   <option value="soft" data-t="soft"></option>
+  </select>
+
+  <label class="volume-label" for="soundVolume">
+   <span data-t="volume"></span>
+   <span id="volumeValue">70%</span>
+  </label>
+  <input id="soundVolume" type="range" min="0" max="100" step="5" oninput="changeVolume()">
+
+  <button class="full" id="previewBtn" onclick="previewSound()" data-t="preview"></button>
+  <p class="sound-hint" data-t="soundHint"></p>
+ </div>
+</section>
+
+<section class="section">
  <h2 data-t="data"></h2>
  <div class="tools">
   <button onclick="exportData()" data-t="backup"></button>
@@ -356,10 +422,11 @@ input,select{
 "use strict";
 
 const KEY="focus_os_v1";
-const VERSION="1.0.0";
+const VERSION="1.0.2";
 const $=id=>document.getElementById(id);
 const modes=["focus","short","long"];
 const categories=["career","english","ai","reading","other"];
+const soundTypes=["bell","digital","soft"];
 const circumference=2*Math.PI*106;
 
 const words={
@@ -392,7 +459,19 @@ const words={
  invalid:"無効なバックアップファイルです。",
  storageError:"保存できませんでした。端末の保存設定を確認してください。",
  finishFirst:"先にタイマーを終了してください。",
- hour:"時間",minute:"分",second:"秒"
+ hour:"時間",minute:"分",second:"秒",
+ soundSettings:"サウンド設定",
+ alarmSound:"終了通知音",
+ soundType:"音の種類",
+ bell:"ベル",
+ digital:"電子音",
+ soft:"穏やかな音",
+ volume:"音量",
+ preview:"試聴",
+ on:"オン",
+ off:"オフ",
+ soundHint:"集中・休憩の終了時に音が鳴ります。画面ロック中、バックグラウンド、消音モードでの再生は保証されません。",
+ audioError:"音声を再生できませんでした。端末の音量やブラウザの設定を確認してください。"
  },
  en:{
  focus:"Focus",short:"Short break",long:"Long break",
@@ -423,7 +502,19 @@ const words={
  invalid:"Invalid backup file.",
  storageError:"Unable to save. Check device storage.",
  finishFirst:"Finish the current timer first.",
- hour:"h",minute:"m",second:"s"
+ hour:"h",minute:"m",second:"s",
+ soundSettings:"Sound settings",
+ alarmSound:"Alarm sound",
+ soundType:"Sound type",
+ bell:"Bell",
+ digital:"Digital",
+ soft:"Soft",
+ volume:"Volume",
+ preview:"Preview sound",
+ on:"On",
+ off:"Off",
+ soundHint:"An alarm plays when a focus session or break ends. Playback is not guaranteed when the screen is locked, the app is in the background, or silent mode is enabled.",
+ audioError:"Unable to play audio. Check your device volume and browser settings."
  }
 };
 
@@ -444,6 +535,30 @@ function newTimer(mode="focus",duration=25){
  };
 }
 
+function defaultSound(){
+ return{
+  enabled:true,
+  type:"bell",
+  volume:70
+ };
+}
+
+function normalizeSound(data,fallback=defaultSound()){
+ const result={...fallback};
+ if(!data||typeof data!=="object")return result;
+ if(typeof data.enabled==="boolean"){
+  result.enabled=data.enabled;
+ }
+ if(soundTypes.includes(data.type)){
+  result.type=data.type;
+ }
+ if(Number.isFinite(data.volume)&&
+ data.volume>=0&&data.volume<=100){
+  result.volume=Math.round(data.volume/5)*5;
+ }
+ return result;
+}
+
 let state={
  lang:"ja",
  theme:"dark",
@@ -451,7 +566,8 @@ let state={
  category:"career",
  note:"",
  history:[],
- timer:newTimer()
+ timer:newTimer(),
+ sound:defaultSound()
 };
 
 let loadError=false;
@@ -507,6 +623,7 @@ try{
    }
   });
   state.timer=data.timer;
+  state.sound=normalizeSound(data.sound);
  }
 }catch(e){loadError=true}
 
@@ -537,6 +654,197 @@ function node(tag,cls,text){
  if(cls)el.className=cls;
  if(text!==undefined)el.textContent=text;
  return el;
+}
+
+let audioContext=null;
+let activeAudio=[];
+
+function prepareAudio(){
+ try{
+  const AudioClass=window.AudioContext||
+  window.webkitAudioContext;
+
+  if(!AudioClass)return Promise.resolve(false);
+
+  if(!audioContext||
+  audioContext.state==="closed"){
+   audioContext=new AudioClass();
+  }
+
+  if(audioContext.state==="running"){
+   return Promise.resolve(true);
+  }
+
+  return audioContext.resume().then(()=>{
+   return audioContext.state==="running";
+  }).catch(()=>false);
+
+ }catch(e){
+  return Promise.resolve(false);
+ }
+}
+
+function stopAudio(){
+ activeAudio.forEach(osc=>{
+  try{osc.stop()}catch(e){}
+ });
+ activeAudio=[];
+}
+
+function playTone(frequency,start,duration,
+ waveform,volume){
+ const osc=audioContext.createOscillator();
+ const gain=audioContext.createGain();
+
+ osc.type=waveform;
+ osc.frequency.setValueAtTime(frequency,start);
+
+ const peak=Math.max(.0001,volume);
+
+ gain.gain.setValueAtTime(.0001,start);
+ gain.gain.exponentialRampToValueAtTime(
+ peak,start+.025
+ );
+ gain.gain.exponentialRampToValueAtTime(
+ .0001,start+duration
+ );
+
+ osc.connect(gain);
+ gain.connect(audioContext.destination);
+
+ activeAudio.push(osc);
+
+ osc.onended=()=>{
+  activeAudio=activeAudio.filter(item=>item!==osc);
+  osc.disconnect();
+  gain.disconnect();
+ };
+
+ osc.start(start);
+ osc.stop(start+duration+.02);
+}
+
+function playAlarm(){
+ if(!state.sound.enabled||
+ state.sound.volume===0)return false;
+
+ if(!audioContext||
+ audioContext.state!=="running")return false;
+
+ stopAudio();
+
+ const start=audioContext.currentTime+.04;
+ const volume=state.sound.volume/100;
+
+ try{
+  if(state.sound.type==="bell"){
+   for(let i=0;i<3;i++){
+    const time=start+i*.65;
+    playTone(880,time,.58,"sine",volume*.24);
+    playTone(1320,time,.4,"sine",volume*.08);
+   }
+  }else if(state.sound.type==="digital"){
+   for(let i=0;i<6;i++){
+    playTone(
+     i%2===0?880:1100,
+     start+i*.23,
+     .16,
+     "triangle",
+     volume*.25
+    );
+   }
+  }else{
+   const notes=[523.25,659.25,783.99,1046.5];
+   notes.forEach((frequency,i)=>{
+    playTone(
+     frequency,
+     start+i*.38,
+     .7,
+     "sine",
+     volume*.2
+    );
+   });
+  }
+
+  return true;
+
+ }catch(e){
+  stopAudio();
+  return false;
+ }
+}
+
+function renderSound(){
+ const s=state.sound;
+
+ $("soundToggle").textContent=
+ t(s.enabled?"on":"off");
+
+ $("soundToggle").classList.toggle(
+ "sound-enabled",s.enabled
+ );
+
+ $("soundToggle").setAttribute(
+ "aria-pressed",String(s.enabled)
+ );
+
+ $("soundType").value=s.type;
+ $("soundVolume").value=s.volume;
+ $("volumeValue").textContent=s.volume+"%";
+
+ $("soundType").disabled=!s.enabled;
+ $("soundVolume").disabled=!s.enabled;
+ $("previewBtn").disabled=
+ !s.enabled||s.volume===0;
+}
+
+function toggleSound(){
+ state.sound.enabled=!state.sound.enabled;
+
+ if(state.sound.enabled){
+  prepareAudio();
+ }else{
+  stopAudio();
+ }
+
+ save();
+ renderSound();
+}
+
+function changeSoundType(){
+ if(soundTypes.includes($("soundType").value)){
+  stopAudio();
+  state.sound.type=$("soundType").value;
+  save();
+  renderSound();
+ }
+}
+
+function changeVolume(){
+ const value=Number($("soundVolume").value);
+
+ if(Number.isFinite(value)){
+  state.sound.volume=
+  Math.max(0,Math.min(100,value));
+
+  stopAudio();
+  save();
+  renderSound();
+ }
+}
+
+async function previewSound(){
+ if(!state.sound.enabled||
+ state.sound.volume===0)return;
+
+ const ready=await prepareAudio();
+
+ if(!state.sound.enabled||
+ state.sound.volume===0)return;
+
+ if(!ready||!playAlarm()){
+  toast(t("audioError"));
+ }
 }
 
 function elapsed(now=Date.now()){
@@ -733,6 +1041,7 @@ function render(){
  renderTimer();
  renderStats();
  renderHistory();
+ renderSound();
 }
 
 function toggleLang(){
@@ -751,6 +1060,7 @@ function setMode(mode){
  checkCompletion();
  if(!modes.includes(mode)||mode===state.timer.mode)return;
  if(isActive()&&!confirm(t("confirmMode")))return;
+ stopAudio();
  state.timer=newTimer(mode,state.durations[mode]);
  save();
  render();
@@ -784,7 +1094,13 @@ function changeNote(){
 }
 
 function toggleTimer(){
+ if(state.sound.enabled){
+  prepareAudio();
+ }
+
  checkCompletion();
+ stopAudio();
+
  const v=state.timer;
  const now=Date.now();
 
@@ -803,6 +1119,7 @@ function toggleTimer(){
   current.startedAt=now;
   current.status="running";
  }
+
  save();
  renderTimer();
 }
@@ -810,6 +1127,7 @@ function toggleTimer(){
 function resetTimer(){
  checkCompletion();
  if(isActive()&&!confirm(t("confirmReset")))return;
+ stopAudio();
  const mode=state.timer.mode;
  state.timer=newTimer(mode,state.durations[mode]);
  save();
@@ -858,11 +1176,16 @@ function completeTimer(natural=false){
 
  render();
  toast(t(v.mode==="focus"?"saved":"breakDone"));
+
+ if(natural&&state.sound.enabled){
+  playAlarm();
+ }
 }
 
 function finishEarly(){
  checkCompletion();
  if(state.timer.mode==="focus"&&isActive()){
+  stopAudio();
   completeTimer(false);
  }
 }
@@ -902,7 +1225,8 @@ function exportData(){
   history:state.history,
   durations:state.durations,
   category:state.category,
-  note:state.note
+  note:state.note,
+  sound:state.sound
  };
 
  const blob=new Blob(
@@ -967,6 +1291,12 @@ async function importData(event){
   if(typeof data.note==="string"){
    state.note=data.note.slice(0,200);
   }
+
+  state.sound=normalizeSound(
+   data.sound,state.sound
+  );
+
+  stopAudio();
 
   state.timer=newTimer("focus",state.durations.focus);
 
