@@ -1,0 +1,1014 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1421">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>FOCUS OS</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ --bg:#0c1421;
+ --panel:#142031;
+ --text:#eef4ff;
+ --muted:#a9b9cf;
+ --line:#2b3a50;
+ --accent:#86efac;
+ --input:#101b2b;
+ --danger:#fb7185;
+}
+body.light{
+ --bg:#f4f5f7;
+ --panel:#ffffff;
+ --text:#172033;
+ --muted:#667085;
+ --line:#dce1e8;
+ --accent:#15803d;
+ --input:#f1f3f6;
+ --danger:#be123c;
+}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--text);
+ font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+main{
+ max-width:600px;
+ margin:auto;
+ padding:24px 18px 40px;
+}
+header{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+}
+h1{font-size:29px;letter-spacing:-1px;margin:0}
+h2{font-size:17px;margin:0 0 15px}
+small,.muted{font-size:12px;color:var(--muted)}
+.version{font-size:11px;color:var(--muted);margin-top:5px}
+.controls{display:flex;gap:6px;flex-shrink:0}
+button,input,select{font:inherit}
+button{
+ border:1px solid var(--line);
+ background:var(--panel);
+ color:var(--text);
+ padding:12px;
+ border-radius:12px;
+ cursor:pointer;
+}
+button:active{opacity:.65}
+button:disabled{opacity:.4;cursor:default}
+.controls button{
+ border-radius:999px;
+ white-space:nowrap;
+ font-size:12px;
+ padding:8px 11px;
+ font-weight:600;
+}
+.card{
+ background:var(--panel);
+ border:1px solid var(--line);
+ border-radius:18px;
+ padding:18px;
+ margin-top:16px;
+}
+.section{margin-top:26px}
+.modes{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:6px;
+}
+.modes button{
+ font-size:12px;
+ padding:10px 4px;
+}
+.selected{
+ background:var(--text);
+ color:var(--bg);
+ font-weight:700;
+}
+.timer{
+ position:relative;
+ width:230px;
+ height:230px;
+ margin:24px auto;
+}
+.timer svg{
+ width:100%;
+ height:100%;
+ transform:rotate(-90deg);
+}
+.track{stroke:var(--line)}
+.progress{
+ stroke:var(--accent);
+ transition:stroke-dashoffset .25s linear;
+}
+.timer-content{
+ position:absolute;
+ inset:0;
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ align-items:center;
+}
+.time{
+ font-size:56px;
+ font-weight:800;
+ letter-spacing:-3px;
+ font-variant-numeric:tabular-nums;
+}
+.status{
+ font-size:12px;
+ color:var(--muted);
+ margin-top:6px;
+}
+label{
+ display:block;
+ font-size:12px;
+ color:var(--muted);
+ margin:12px 0 7px;
+}
+input,select{
+ width:100%;
+ min-width:0;
+ background:var(--input);
+ color:var(--text);
+ border:1px solid var(--line);
+ border-radius:10px;
+ padding:12px;
+ font-size:16px;
+}
+.actions{
+ display:grid;
+ grid-template-columns:2fr 1fr;
+ gap:8px;
+ margin-top:14px;
+}
+.primary{
+ background:var(--text);
+ color:var(--bg);
+ border:1px solid var(--text);
+ font-weight:700;
+}
+.full{width:100%;margin-top:10px}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+}
+.metric-card{
+ background:var(--panel);
+ border:1px solid var(--line);
+ border-radius:14px;
+ padding:12px 9px;
+}
+.metric{
+ font-size:21px;
+ font-weight:800;
+ margin-top:8px;
+ overflow-wrap:anywhere;
+}
+.accent{color:var(--accent)}
+.history-item{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:13px 0;
+ border-bottom:1px solid var(--line);
+}
+.history-item:last-child{border-bottom:none}
+.history-title{font-size:15px;font-weight:700}
+.history-detail{
+ color:var(--muted);
+ font-size:12px;
+ margin-top:5px;
+ line-height:1.6;
+ overflow-wrap:anywhere;
+}
+.history-right{
+ display:flex;
+ align-items:center;
+ gap:8px;
+ flex-shrink:0;
+}
+.history-right button{
+ color:var(--danger);
+ font-size:12px;
+ padding:7px 9px;
+}
+.empty{
+ color:var(--muted);
+ text-align:center;
+ padding:20px 0;
+ font-size:14px;
+}
+.category-row{margin:14px 0}
+.category-top{
+ display:flex;
+ justify-content:space-between;
+ gap:8px;
+ font-size:13px;
+}
+.bar{
+ height:6px;
+ background:var(--line);
+ border-radius:20px;
+ overflow:hidden;
+ margin-top:8px;
+}
+.bar span{
+ display:block;
+ height:100%;
+ background:var(--accent);
+ border-radius:20px;
+}
+.tools{display:flex;gap:8px}
+.tools button{flex:1;font-size:12px}
+.footer{
+ text-align:center;
+ margin-top:30px;
+ line-height:1.9;
+}
+#toast{
+ position:fixed;
+ bottom:25px;
+ left:50%;
+ transform:translateX(-50%);
+ background:var(--text);
+ color:var(--bg);
+ padding:12px 18px;
+ border-radius:12px;
+ font-size:13px;
+ max-width:90%;
+ text-align:center;
+ display:none;
+ z-index:100;
+}
+@media(max-width:360px){
+ h1{font-size:24px}
+ .metric{font-size:18px}
+ .controls button{padding:7px 9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div>
+  <h1>FOCUS OS</h1>
+  <small>Focus. Track. Improve.</small>
+  <div class="version">v1.0.0</div>
+ </div>
+ <div class="controls">
+  <button id="langBtn" onclick="toggleLang()">EN</button>
+  <button id="themeBtn" onclick="toggleTheme()">ライト</button>
+ </div>
+</header>
+
+<section class="card">
+ <div class="modes">
+  <button id="focusMode" onclick="setMode('focus')" data-t="focus"></button>
+  <button id="shortMode" onclick="setMode('short')" data-t="short"></button>
+  <button id="longMode" onclick="setMode('long')" data-t="long"></button>
+ </div>
+
+ <div class="timer">
+  <svg viewBox="0 0 240 240" aria-hidden="true">
+   <circle class="track" cx="120" cy="120" r="106" fill="none" stroke-width="8"/>
+   <circle id="progress" class="progress" cx="120" cy="120" r="106" fill="none" stroke-width="8" stroke-linecap="round"/>
+  </svg>
+  <div class="timer-content">
+   <div class="time" id="timerDisplay">25:00</div>
+   <div class="status" id="timerStatus"></div>
+  </div>
+ </div>
+
+ <label for="duration" data-t="duration"></label>
+ <input id="duration" type="number" min="1" max="180" step="1" inputmode="numeric" onchange="changeDuration()">
+
+ <label for="category" data-t="category"></label>
+ <select id="category" onchange="changeCategory()"></select>
+
+ <label for="note" data-t="note"></label>
+ <input id="note" maxlength="200" oninput="changeNote()">
+
+ <div class="actions">
+  <button class="primary" id="startBtn" onclick="toggleTimer()"></button>
+  <button id="resetBtn" onclick="resetTimer()" data-t="reset"></button>
+ </div>
+ <button class="full" id="finishBtn" onclick="finishEarly()" data-t="finish"></button>
+</section>
+
+<section class="section">
+ <h2 data-t="statistics"></h2>
+ <div class="grid">
+  <div class="metric-card">
+   <small data-t="today"></small>
+   <div class="metric accent" id="todayTotal"></div>
+  </div>
+  <div class="metric-card">
+   <small data-t="week"></small>
+   <div class="metric" id="weekTotal"></div>
+  </div>
+  <div class="metric-card">
+   <small data-t="total"></small>
+   <div class="metric" id="allTotal"></div>
+  </div>
+ </div>
+</section>
+
+<section class="section">
+ <h2 data-t="breakdown"></h2>
+ <div class="card" id="categoryStats"></div>
+</section>
+
+<section class="section">
+ <h2 data-t="history"></h2>
+ <div class="card" id="historyList"></div>
+</section>
+
+<section class="section">
+ <h2 data-t="data"></h2>
+ <div class="tools">
+  <button onclick="exportData()" data-t="backup"></button>
+  <button onclick="document.getElementById('importFile').click()" data-t="restore"></button>
+ </div>
+ <input id="importFile" type="file" accept=".json,application/json" hidden onchange="importData(event)">
+ <p class="muted" data-t="privacy"></p>
+ <p class="muted" data-t="background"></p>
+</section>
+
+<footer class="footer muted">
+ FOCUS OS<br>
+ DAY 10 / 100 · 2026.12.09<br>
+ Build. Learn. Repeat.
+</footer>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+const KEY="focus_os_v1";
+const VERSION="1.0.0";
+const $=id=>document.getElementById(id);
+const modes=["focus","short","long"];
+const categories=["career","english","ai","reading","other"];
+const circumference=2*Math.PI*106;
+
+const words={
+ ja:{
+ focus:"集中",short:"短休憩",long:"長休憩",
+ duration:"時間（分）",category:"カテゴリー",
+ note:"メモ（任意）",notePlaceholder:"取り組む内容",
+ start:"開始",pause:"一時停止",resume:"再開",
+ reset:"リセット",finish:"終了して記録",
+ ready:"準備完了",running:"計測中",paused:"一時停止中",
+ completed:"完了",statistics:"集中時間",
+ today:"今日",week:"今週",total:"累計",
+ breakdown:"カテゴリー別・今日",history:"集中履歴",
+ data:"データ管理",backup:"バックアップ",
+ restore:"データ復元",remove:"削除",
+ empty:"まだ集中記録がありません。",
+ career:"転職活動",english:"英語学習",
+ ai:"AI制作",reading:"読書",other:"その他",
+ light:"ライト",dark:"ダーク",
+ privacy:"データは端末内に保存されます。定期的にバックアップしてください。",
+ background:"画面を閉じても時刻を基準に残り時間を再計算します。バックグラウンドでの通知は保証されません。",
+ saved:"集中時間を記録しました。",
+ breakDone:"休憩が終了しました。",
+ tooShort:"記録には1秒以上の集中時間が必要です。",
+ confirmReset:"現在のタイマーをリセットしますか？",
+ confirmMode:"現在のタイマーを終了せずに切り替えますか？",
+ confirmDelete:"この集中記録を削除しますか？",
+ confirmImport:"現在の記録をバックアップの内容に置き換えますか？",
+ restored:"復元しました。",
+ invalid:"無効なバックアップファイルです。",
+ storageError:"保存できませんでした。端末の保存設定を確認してください。",
+ finishFirst:"先にタイマーを終了してください。",
+ hour:"時間",minute:"分",second:"秒"
+ },
+ en:{
+ focus:"Focus",short:"Short break",long:"Long break",
+ duration:"Duration (min)",category:"Category",
+ note:"Note (optional)",notePlaceholder:"What are you working on?",
+ start:"Start",pause:"Pause",resume:"Resume",
+ reset:"Reset",finish:"Finish & save",
+ ready:"Ready",running:"Running",paused:"Paused",
+ completed:"Completed",statistics:"Focus time",
+ today:"Today",week:"This week",total:"All time",
+ breakdown:"By category · Today",history:"Focus history",
+ data:"Data management",backup:"Export backup",
+ restore:"Restore backup",remove:"Delete",
+ empty:"No focus sessions yet.",
+ career:"Career",english:"English",
+ ai:"AI development",reading:"Reading",other:"Other",
+ light:"Light",dark:"Dark",
+ privacy:"Your data stays on this device. Export backups regularly.",
+ background:"Remaining time is recalculated when you return. Background notifications are not guaranteed.",
+ saved:"Focus time saved.",
+ breakDone:"Break completed.",
+ tooShort:"Focus for at least one second to save a session.",
+ confirmReset:"Reset the current timer?",
+ confirmMode:"Switch modes without saving the current timer?",
+ confirmDelete:"Delete this focus session?",
+ confirmImport:"Replace current records with this backup?",
+ restored:"Backup restored.",
+ invalid:"Invalid backup file.",
+ storageError:"Unable to save. Check device storage.",
+ finishFirst:"Finish the current timer first.",
+ hour:"h",minute:"m",second:"s"
+ }
+};
+
+function uid(){
+ return globalThis.crypto?.randomUUID?.()||
+ Date.now()+"-"+Math.random().toString(36).slice(2);
+}
+
+function newTimer(mode="focus",duration=25){
+ return{
+  id:uid(),
+  mode,
+  duration,
+  elapsed:0,
+  startedAt:null,
+  firstStartedAt:null,
+  status:"ready"
+ };
+}
+
+let state={
+ lang:"ja",
+ theme:"dark",
+ durations:{focus:25,short:5,long:15},
+ category:"career",
+ note:"",
+ history:[],
+ timer:newTimer()
+};
+
+let loadError=false;
+
+function validRecord(r){
+ return r&&
+ typeof r.id==="string"&&
+ categories.includes(r.category)&&
+ Number.isInteger(r.seconds)&&
+ r.seconds>0&&r.seconds<=10800&&
+ typeof r.note==="string"&&
+ Number.isFinite(r.startedAt)&&
+ Number.isFinite(r.endedAt)&&
+ r.endedAt>=r.startedAt&&
+ !isNaN(new Date(r.startedAt).getTime())&&
+ !isNaN(new Date(r.endedAt).getTime());
+}
+
+function validTimer(v){
+ return v&&
+ typeof v.id==="string"&&
+ modes.includes(v.mode)&&
+ Number.isInteger(v.duration)&&
+ v.duration>=1&&v.duration<=180&&
+ Number.isFinite(v.elapsed)&&
+ v.elapsed>=0&&
+ v.elapsed<=v.duration*60000&&
+ ["ready","running","paused","completed"].includes(v.status)&&
+ (v.startedAt===null||Number.isFinite(v.startedAt))&&
+ (v.firstStartedAt===null||Number.isFinite(v.firstStartedAt))&&
+ (v.status!=="running"||Number.isFinite(v.startedAt))&&
+ (!["running","paused"].includes(v.status)||Number.isFinite(v.firstStartedAt));
+}
+
+try{
+ const raw=localStorage.getItem(KEY);
+ if(raw){
+  const data=JSON.parse(raw);
+  if(!Array.isArray(data.history)||
+   !data.history.every(validRecord)||
+   !validTimer(data.timer)){
+   throw new Error("Invalid data");
+  }
+  state.lang=data.lang==="en"?"en":"ja";
+  state.theme=data.theme==="light"?"light":"dark";
+  state.history=data.history;
+  state.category=categories.includes(data.category)?data.category:"career";
+  state.note=typeof data.note==="string"?data.note:"";
+  modes.forEach(m=>{
+   const n=data.durations?.[m];
+   if(Number.isInteger(n)&&n>=1&&n<=180){
+    state.durations[m]=n;
+   }
+  });
+  state.timer=data.timer;
+ }
+}catch(e){loadError=true}
+
+const t=k=>words[state.lang][k]||k;
+
+function save(){
+ try{
+  localStorage.setItem(KEY,JSON.stringify(state));
+  return true;
+ }catch(e){
+  toast(t("storageError"));
+  return false;
+ }
+}
+
+function toast(message){
+ const el=$("toast");
+ el.textContent=message;
+ el.style.display="block";
+ clearTimeout(toast.timer);
+ toast.timer=setTimeout(()=>{
+  el.style.display="none";
+ },2800);
+}
+
+function node(tag,cls,text){
+ const el=document.createElement(tag);
+ if(cls)el.className=cls;
+ if(text!==undefined)el.textContent=text;
+ return el;
+}
+
+function elapsed(now=Date.now()){
+ const v=state.timer;
+ const extra=v.status==="running"?
+ Math.max(0,now-v.startedAt):0;
+ return Math.min(v.duration*60000,v.elapsed+extra);
+}
+
+function remaining(){
+ return Math.max(0,state.timer.duration*60000-elapsed());
+}
+
+function timerText(ms){
+ const sec=Math.ceil(ms/1000);
+ const m=Math.floor(sec/60);
+ const s=sec%60;
+ return String(m).padStart(2,"0")+":"+
+ String(s).padStart(2,"0");
+}
+
+function durationText(seconds){
+ const h=Math.floor(seconds/3600);
+ const m=Math.floor(seconds%3600/60);
+ const s=seconds%60;
+ const parts=[];
+ if(h)parts.push(h+t("hour"));
+ if(m||h)parts.push(m+t("minute"));
+ if(!h&&!m)parts.push(s+t("second"));
+ return parts.join(state.lang==="en"?" ":"");
+}
+
+function fullDurationText(seconds){
+ const h=Math.floor(seconds/3600);
+ const m=Math.floor(seconds%3600/60);
+ const s=seconds%60;
+ const parts=[];
+ if(h)parts.push(h+t("hour"));
+ if(m)parts.push(m+t("minute"));
+ if(s||!parts.length)parts.push(s+t("second"));
+ return parts.join(state.lang==="en"?" ":"");
+}
+
+function dayStart(){
+ const d=new Date();
+ d.setHours(0,0,0,0);
+ return d.getTime();
+}
+
+function weekStart(){
+ const d=new Date();
+ d.setHours(0,0,0,0);
+ d.setDate(d.getDate()-((d.getDay()+6)%7));
+ return d.getTime();
+}
+
+function isActive(){
+ return ["running","paused"].includes(state.timer.status);
+}
+
+function renderTimer(){
+ const v=state.timer;
+ const left=remaining();
+ $("timerDisplay").textContent=timerText(left);
+ $("timerStatus").textContent=t(v.status);
+ $("progress").style.strokeDasharray=String(circumference);
+ $("progress").style.strokeDashoffset=
+ String(circumference*(1-left/(v.duration*60000)));
+
+ $("startBtn").textContent=t(
+ v.status==="running"?"pause":
+ v.status==="paused"?"resume":"start"
+ );
+
+ $("duration").disabled=isActive();
+ $("category").disabled=isActive()||v.mode!=="focus";
+ $("note").disabled=isActive()||v.mode!=="focus";
+ $("finishBtn").disabled=!isActive()||v.mode!=="focus";
+ $("resetBtn").disabled=v.status==="ready";
+
+ modes.forEach(m=>{
+  $(m+"Mode").classList.toggle("selected",v.mode===m);
+  $(m+"Mode").setAttribute("aria-pressed",String(v.mode===m));
+ });
+}
+
+function renderStats(){
+ const today=dayStart();
+ const week=weekStart();
+ const now=Date.now();
+ const todayItems=state.history.filter(r=>
+ r.endedAt>=today&&r.endedAt<=now);
+ const weekItems=state.history.filter(r=>
+ r.endedAt>=week&&r.endedAt<=now);
+ const sum=items=>items.reduce((n,r)=>n+r.seconds,0);
+
+ $("todayTotal").textContent=durationText(sum(todayItems));
+ $("weekTotal").textContent=durationText(sum(weekItems));
+ $("allTotal").textContent=durationText(sum(state.history));
+
+ const container=$("categoryStats");
+ container.replaceChildren();
+ const total=sum(todayItems);
+
+ if(!total){
+  container.append(node("div","empty",t("empty")));
+  return;
+ }
+
+ categories.map(c=>({
+  category:c,
+  seconds:sum(todayItems.filter(r=>r.category===c))
+ })).filter(r=>r.seconds>0)
+ .sort((a,b)=>b.seconds-a.seconds)
+ .forEach(r=>{
+  const row=node("div","category-row");
+  const top=node("div","category-top");
+  top.append(
+   node("span","",t(r.category)),
+   node("strong","",fullDurationText(r.seconds))
+  );
+  const bar=node("div","bar");
+  const fill=node("span");
+  fill.style.width=(r.seconds/total*100)+"%";
+  bar.append(fill);
+  row.append(top,bar);
+  container.append(row);
+ });
+}
+
+function renderHistory(){
+ const container=$("historyList");
+ container.replaceChildren();
+
+ if(!state.history.length){
+  container.append(node("div","empty",t("empty")));
+  return;
+ }
+
+ [...state.history].sort((a,b)=>b.endedAt-a.endedAt)
+ .forEach(r=>{
+  const row=node("div","history-item");
+  const left=node("div");
+  left.append(node("div","history-title",t(r.category)));
+
+  const date=new Intl.DateTimeFormat(
+   state.lang==="ja"?"ja-JP":"en-US",
+   {
+    year:"numeric",month:"short",day:"numeric",
+    hour:"2-digit",minute:"2-digit"
+   }
+  ).format(new Date(r.endedAt));
+
+  left.append(node("div","history-detail",date));
+
+  if(r.note){
+   left.append(node("div","history-detail",r.note));
+  }
+
+  const right=node("div","history-right");
+  right.append(node("strong","",fullDurationText(r.seconds)));
+
+  const del=node("button","",t("remove"));
+  del.onclick=()=>deleteRecord(r.id);
+  right.append(del);
+  row.append(left,right);
+  container.append(row);
+ });
+}
+
+function render(){
+ document.documentElement.lang=state.lang;
+ document.body.classList.toggle("light",state.theme==="light");
+
+ $("langBtn").textContent=state.lang==="ja"?"EN":"JP";
+ $("themeBtn").textContent=state.theme==="dark"?t("light"):t("dark");
+
+ document.querySelectorAll("[data-t]").forEach(el=>{
+  el.textContent=t(el.dataset.t);
+ });
+
+ $("category").replaceChildren();
+ categories.forEach(c=>{
+  const opt=node("option","",t(c));
+  opt.value=c;
+  $("category").append(opt);
+ });
+
+ $("category").value=state.category;
+ $("note").value=state.note;
+ $("note").placeholder=t("notePlaceholder");
+ $("duration").value=state.timer.duration;
+
+ renderTimer();
+ renderStats();
+ renderHistory();
+}
+
+function toggleLang(){
+ state.lang=state.lang==="ja"?"en":"ja";
+ save();
+ render();
+}
+
+function toggleTheme(){
+ state.theme=state.theme==="dark"?"light":"dark";
+ save();
+ render();
+}
+
+function setMode(mode){
+ checkCompletion();
+ if(!modes.includes(mode)||mode===state.timer.mode)return;
+ if(isActive()&&!confirm(t("confirmMode")))return;
+ state.timer=newTimer(mode,state.durations[mode]);
+ save();
+ render();
+}
+
+function changeDuration(){
+ if(isActive())return;
+ const n=Number($("duration").value);
+ if(!Number.isInteger(n)||n<1||n>180){
+  $("duration").value=state.timer.duration;
+  return;
+ }
+ state.durations[state.timer.mode]=n;
+ state.timer=newTimer(state.timer.mode,n);
+ save();
+ render();
+}
+
+function changeCategory(){
+ if(isActive())return;
+ if(categories.includes($("category").value)){
+  state.category=$("category").value;
+  save();
+ }
+}
+
+function changeNote(){
+ if(isActive())return;
+ state.note=$("note").value;
+ save();
+}
+
+function toggleTimer(){
+ checkCompletion();
+ const v=state.timer;
+ const now=Date.now();
+
+ if(v.status==="running"){
+  v.elapsed=elapsed(now);
+  v.startedAt=null;
+  v.status="paused";
+ }else{
+  if(v.status==="completed"){
+   state.timer=newTimer(v.mode,state.durations[v.mode]);
+  }
+  const current=state.timer;
+  if(current.firstStartedAt===null){
+   current.firstStartedAt=now;
+  }
+  current.startedAt=now;
+  current.status="running";
+ }
+ save();
+ renderTimer();
+}
+
+function resetTimer(){
+ checkCompletion();
+ if(isActive()&&!confirm(t("confirmReset")))return;
+ const mode=state.timer.mode;
+ state.timer=newTimer(mode,state.durations[mode]);
+ save();
+ render();
+}
+
+function completeTimer(natural=false){
+ const v=state.timer;
+ if(!isActive())return;
+
+ const now=Date.now();
+ const ms=natural?v.duration*60000:elapsed(now);
+ const seconds=Math.floor(ms/1000);
+
+ if(v.mode==="focus"&&seconds<1){
+  toast(t("tooShort"));
+  return;
+ }
+
+ const oldTimer={...v};
+ const oldHistory=state.history;
+
+ const endedAt=natural&&v.status==="running"?
+ v.startedAt+Math.max(0,v.duration*60000-v.elapsed):now;
+
+ if(v.mode==="focus"&&!state.history.some(r=>r.id===v.id)){
+  state.history=[...state.history,{
+   id:v.id,
+   category:state.category,
+   note:state.note,
+   seconds,
+   startedAt:v.firstStartedAt??endedAt,
+   endedAt
+  }];
+ }
+
+ v.elapsed=ms;
+ v.startedAt=null;
+ v.status="completed";
+
+ if(!save()){
+  state.timer=oldTimer;
+  state.history=oldHistory;
+  return;
+ }
+
+ render();
+ toast(t(v.mode==="focus"?"saved":"breakDone"));
+}
+
+function finishEarly(){
+ checkCompletion();
+ if(state.timer.mode==="focus"&&isActive()){
+  completeTimer(false);
+ }
+}
+
+function checkCompletion(){
+ if(state.timer.status==="running"&&remaining()<=0){
+  completeTimer(true);
+ }
+}
+
+function deleteRecord(id){
+ if(!confirm(t("confirmDelete")))return;
+ const old=state.history;
+ state.history=state.history.filter(r=>r.id!==id);
+ if(!save()){
+  state.history=old;
+  return;
+ }
+ renderStats();
+ renderHistory();
+}
+
+function backupStamp(){
+ const d=new Date();
+ const p=n=>String(n).padStart(2,"0");
+ return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+
+ p(d.getDate())+"-"+p(d.getHours())+
+ p(d.getMinutes())+p(d.getSeconds());
+}
+
+function exportData(){
+ checkCompletion();
+ const data={
+  app:"FOCUS OS",
+  version:VERSION,
+  exportedAt:new Date().toISOString(),
+  history:state.history,
+  durations:state.durations,
+  category:state.category,
+  note:state.note
+ };
+
+ const blob=new Blob(
+  [JSON.stringify(data,null,2)],
+  {type:"application/json"}
+ );
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="focus-os-backup-"+backupStamp()+".json";
+ document.body.append(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+
+async function importData(event){
+ const file=event.target.files[0];
+ event.target.value="";
+ if(!file)return;
+
+ checkCompletion();
+
+ if(isActive()){
+  toast(t("finishFirst"));
+  return;
+ }
+
+ try{
+  const data=JSON.parse(await file.text());
+
+  if(data.app!=="FOCUS OS"||
+   !Array.isArray(data.history)||
+   !data.history.every(validRecord)||
+   new Set(data.history.map(r=>r.id)).size!==data.history.length){
+   throw new Error("Invalid backup");
+  }
+
+  if(isActive()){
+   toast(t("finishFirst"));
+   return;
+  }
+
+  if(!confirm(t("confirmImport")))return;
+
+  const old=JSON.stringify(state);
+
+  state.history=data.history;
+
+  modes.forEach(m=>{
+   const n=data.durations?.[m];
+   if(Number.isInteger(n)&&n>=1&&n<=180){
+    state.durations[m]=n;
+   }
+  });
+
+  if(categories.includes(data.category)){
+   state.category=data.category;
+  }
+
+  if(typeof data.note==="string"){
+   state.note=data.note.slice(0,200);
+  }
+
+  state.timer=newTimer("focus",state.durations.focus);
+
+  if(!save()){
+   state=JSON.parse(old);
+   return;
+  }
+
+  render();
+  toast(t("restored"));
+
+ }catch(e){
+  toast(t("invalid"));
+ }
+}
+
+render();
+checkCompletion();
+
+if(loadError)toast(t("storageError"));
+
+setInterval(()=>{
+ checkCompletion();
+ renderTimer();
+},250);
+
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden){
+  checkCompletion();
+  render();
+ }
+});
+
+window.addEventListener("focus",()=>{
+ checkCompletion();
+ render();
+});
+
+window.addEventListener("pageshow",()=>{
+ checkCompletion();
+ render();
+});
+</script>
+</body>
+</html>
