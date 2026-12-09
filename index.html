@@ -121,6 +121,7 @@ button:disabled{opacity:.4;cursor:default}
  letter-spacing:-3px;
  font-variant-numeric:tabular-nums;
 }
+.time.long-time{font-size:43px}
 .status{
  font-size:12px;
  color:var(--muted);
@@ -269,6 +270,102 @@ input[type="range"]{
  line-height:1.6;
  margin:12px 0 0;
 }
+.picker{
+ position:relative;
+ background:var(--input);
+ border:1px solid var(--line);
+ border-radius:14px;
+ padding:0 6px;
+ overflow:hidden;
+}
+.picker-highlight{
+ position:absolute;
+ top:56px;
+ left:6px;
+ right:6px;
+ height:40px;
+ background:var(--line);
+ border-radius:9px;
+ pointer-events:none;
+}
+.wheel-grid{
+ position:relative;
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.wheel-column{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ min-width:0;
+}
+.wheel{
+ height:152px;
+ width:60%;
+ overflow-y:auto;
+ scroll-snap-type:y mandatory;
+ scrollbar-width:none;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ touch-action:pan-y;
+ padding:56px 0;
+ mask-image:linear-gradient(
+ to bottom,
+ transparent,
+ #000 32%,
+ #000 68%,
+ transparent
+ );
+ -webkit-mask-image:linear-gradient(
+ to bottom,
+ transparent,
+ #000 32%,
+ #000 68%,
+ transparent
+ );
+}
+.wheel::-webkit-scrollbar{display:none}
+.wheel-option{
+ height:40px;
+ min-height:40px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ scroll-snap-align:center;
+ font-size:23px;
+ font-weight:600;
+ color:var(--muted);
+ font-variant-numeric:tabular-nums;
+ user-select:none;
+ -webkit-user-select:none;
+ cursor:pointer;
+}
+.wheel-option.active{
+ color:var(--text);
+ font-weight:800;
+}
+.wheel-unit{
+ font-size:11px;
+ color:var(--text);
+ pointer-events:none;
+ white-space:nowrap;
+}
+.picker.locked{
+ opacity:.45;
+ pointer-events:none;
+}
+.presets{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:6px;
+ margin-top:9px;
+}
+.presets button{
+ padding:9px 2px;
+ font-size:12px;
+ border-radius:9px;
+ white-space:nowrap;
+}
 .footer{
  text-align:center;
  margin-top:30px;
@@ -293,6 +390,7 @@ input[type="range"]{
  h1{font-size:24px}
  .metric{font-size:18px}
  .controls button{padding:7px 9px}
+ .wheel-option{font-size:20px}
 }
 </style>
 </head>
@@ -302,7 +400,7 @@ input[type="range"]{
  <div>
   <h1>FOCUS OS</h1>
   <small>Focus. Track. Improve.</small>
-  <div class="version">v1.0.2</div>
+  <div class="version">v1.0.3</div>
  </div>
  <div class="controls">
   <button id="langBtn" onclick="toggleLang()">EN</button>
@@ -334,8 +432,32 @@ input[type="range"]{
  </div>
  <button class="full" id="finishBtn" onclick="finishEarly()" data-t="finish"></button>
 
- <label for="duration" data-t="duration"></label>
- <input id="duration" type="number" min="1" max="180" step="1" inputmode="numeric" onchange="changeDuration()">
+ <label data-t="duration"></label>
+
+ <div class="picker" id="durationPicker">
+  <div class="picker-highlight"></div>
+  <div class="wheel-grid">
+   <div class="wheel-column">
+    <div class="wheel" id="hoursWheel" tabindex="0" role="spinbutton" aria-valuemin="0" aria-valuemax="3"></div>
+    <span class="wheel-unit" data-t="hourUnit"></span>
+   </div>
+   <div class="wheel-column">
+    <div class="wheel" id="minutesWheel" tabindex="0" role="spinbutton" aria-valuemin="0" aria-valuemax="59"></div>
+    <span class="wheel-unit" data-t="minuteUnit"></span>
+   </div>
+   <div class="wheel-column">
+    <div class="wheel" id="secondsWheel" tabindex="0" role="spinbutton" aria-valuemin="0" aria-valuemax="59"></div>
+    <span class="wheel-unit" data-t="secondUnit"></span>
+   </div>
+  </div>
+ </div>
+
+ <div class="presets">
+  <button onclick="setPreset(300)" data-minutes="5"></button>
+  <button onclick="setPreset(900)" data-minutes="15"></button>
+  <button onclick="setPreset(1500)" data-minutes="25"></button>
+  <button onclick="setPreset(3000)" data-minutes="50"></button>
+ </div>
 
  <label for="category" data-t="category"></label>
  <select id="category" onchange="changeCategory()"></select>
@@ -422,7 +544,9 @@ input[type="range"]{
 "use strict";
 
 const KEY="focus_os_v1";
-const VERSION="1.0.2";
+const VERSION="1.0.3";
+const MAX_SECONDS=10800;
+const ROW_HEIGHT=40;
 const $=id=>document.getElementById(id);
 const modes=["focus","short","long"];
 const categories=["career","english","ai","reading","other"];
@@ -432,7 +556,7 @@ const circumference=2*Math.PI*106;
 const words={
  ja:{
  focus:"集中",short:"短休憩",long:"長休憩",
- duration:"時間（分）",category:"カテゴリー",
+ duration:"時間設定",category:"カテゴリー",
  note:"メモ（任意）",notePlaceholder:"取り組む内容",
  start:"開始",pause:"一時停止",resume:"再開",
  reset:"リセット",finish:"終了して記録",
@@ -460,22 +584,18 @@ const words={
  storageError:"保存できませんでした。端末の保存設定を確認してください。",
  finishFirst:"先にタイマーを終了してください。",
  hour:"時間",minute:"分",second:"秒",
+ hourUnit:"時間",minuteUnit:"分",secondUnit:"秒",
  soundSettings:"サウンド設定",
  alarmSound:"終了通知音",
  soundType:"音の種類",
- bell:"ベル",
- digital:"電子音",
- soft:"穏やかな音",
- volume:"音量",
- preview:"試聴",
- on:"オン",
- off:"オフ",
+ bell:"ベル",digital:"電子音",soft:"穏やかな音",
+ volume:"音量",preview:"試聴",on:"オン",off:"オフ",
  soundHint:"集中・休憩の終了時に音が鳴ります。画面ロック中、バックグラウンド、消音モードでの再生は保証されません。",
  audioError:"音声を再生できませんでした。端末の音量やブラウザの設定を確認してください。"
  },
  en:{
  focus:"Focus",short:"Short break",long:"Long break",
- duration:"Duration (min)",category:"Category",
+ duration:"Duration",category:"Category",
  note:"Note (optional)",notePlaceholder:"What are you working on?",
  start:"Start",pause:"Pause",resume:"Resume",
  reset:"Reset",finish:"Finish & save",
@@ -503,16 +623,13 @@ const words={
  storageError:"Unable to save. Check device storage.",
  finishFirst:"Finish the current timer first.",
  hour:"h",minute:"m",second:"s",
+ hourUnit:"h",minuteUnit:"min",secondUnit:"sec",
  soundSettings:"Sound settings",
  alarmSound:"Alarm sound",
  soundType:"Sound type",
- bell:"Bell",
- digital:"Digital",
- soft:"Soft",
- volume:"Volume",
- preview:"Preview sound",
- on:"On",
- off:"Off",
+ bell:"Bell",digital:"Digital",soft:"Soft",
+ volume:"Volume",preview:"Preview sound",
+ on:"On",off:"Off",
  soundHint:"An alarm plays when a focus session or break ends. Playback is not guaranteed when the screen is locked, the app is in the background, or silent mode is enabled.",
  audioError:"Unable to play audio. Check your device volume and browser settings."
  }
@@ -523,7 +640,11 @@ function uid(){
  Date.now()+"-"+Math.random().toString(36).slice(2);
 }
 
-function newTimer(mode="focus",duration=25){
+function validDuration(n){
+ return Number.isInteger(n)&&n>=1&&n<=MAX_SECONDS;
+}
+
+function newTimer(mode="focus",duration=1500){
  return{
   id:uid(),
   mode,
@@ -536,11 +657,7 @@ function newTimer(mode="focus",duration=25){
 }
 
 function defaultSound(){
- return{
-  enabled:true,
-  type:"bell",
-  volume:70
- };
+ return{enabled:true,type:"bell",volume:70};
 }
 
 function normalizeSound(data,fallback=defaultSound()){
@@ -560,9 +677,10 @@ function normalizeSound(data,fallback=defaultSound()){
 }
 
 let state={
+ durationUnit:"seconds",
  lang:"ja",
  theme:"dark",
- durations:{focus:25,short:5,long:15},
+ durations:{focus:1500,short:300,long:900},
  category:"career",
  note:"",
  history:[],
@@ -571,13 +689,14 @@ let state={
 };
 
 let loadError=false;
+let storageLocked=false;
 
 function validRecord(r){
  return r&&
  typeof r.id==="string"&&
  categories.includes(r.category)&&
  Number.isInteger(r.seconds)&&
- r.seconds>0&&r.seconds<=10800&&
+ r.seconds>0&&r.seconds<=MAX_SECONDS&&
  typeof r.note==="string"&&
  Number.isFinite(r.startedAt)&&
  Number.isFinite(r.endedAt)&&
@@ -590,11 +709,10 @@ function validTimer(v){
  return v&&
  typeof v.id==="string"&&
  modes.includes(v.mode)&&
- Number.isInteger(v.duration)&&
- v.duration>=1&&v.duration<=180&&
+ validDuration(v.duration)&&
  Number.isFinite(v.elapsed)&&
  v.elapsed>=0&&
- v.elapsed<=v.duration*60000&&
+ v.elapsed<=v.duration*1000&&
  ["ready","running","paused","completed"].includes(v.status)&&
  (v.startedAt===null||Number.isFinite(v.startedAt))&&
  (v.firstStartedAt===null||Number.isFinite(v.firstStartedAt))&&
@@ -602,34 +720,57 @@ function validTimer(v){
  (!["running","paused"].includes(v.status)||Number.isFinite(v.firstStartedAt));
 }
 
+function readDuration(value,unit){
+ if(!Number.isInteger(value))return null;
+ const seconds=unit==="seconds"?value:value*60;
+ return validDuration(seconds)?seconds:null;
+}
+
 try{
  const raw=localStorage.getItem(KEY);
  if(raw){
   const data=JSON.parse(raw);
+  const unit=data.durationUnit==="seconds"?
+  "seconds":"minutes";
+
+  const migratedTimer={
+   ...data.timer,
+   duration:readDuration(data.timer?.duration,unit)
+  };
+
   if(!Array.isArray(data.history)||
    !data.history.every(validRecord)||
-   !validTimer(data.timer)){
+   !validTimer(migratedTimer)){
    throw new Error("Invalid data");
   }
+
   state.lang=data.lang==="en"?"en":"ja";
   state.theme=data.theme==="light"?"light":"dark";
   state.history=data.history;
-  state.category=categories.includes(data.category)?data.category:"career";
+  state.category=categories.includes(data.category)?
+  data.category:"career";
   state.note=typeof data.note==="string"?data.note:"";
+
   modes.forEach(m=>{
-   const n=data.durations?.[m];
-   if(Number.isInteger(n)&&n>=1&&n<=180){
-    state.durations[m]=n;
-   }
+   const n=readDuration(data.durations?.[m],unit);
+   if(n!==null)state.durations[m]=n;
   });
-  state.timer=data.timer;
+
+  state.timer=migratedTimer;
   state.sound=normalizeSound(data.sound);
  }
-}catch(e){loadError=true}
+}catch(e){
+ loadError=true;
+ storageLocked=true;
+}
 
 const t=k=>words[state.lang][k]||k;
 
 function save(){
+ if(storageLocked){
+  toast(t("storageError"));
+  return false;
+ }
  try{
   localStorage.setItem(KEY,JSON.stringify(state));
   return true;
@@ -666,8 +807,7 @@ function prepareAudio(){
 
   if(!AudioClass)return Promise.resolve(false);
 
-  if(!audioContext||
-  audioContext.state==="closed"){
+  if(!audioContext||audioContext.state==="closed"){
    audioContext=new AudioClass();
   }
 
@@ -691,8 +831,7 @@ function stopAudio(){
  activeAudio=[];
 }
 
-function playTone(frequency,start,duration,
- waveform,volume){
+function playTone(frequency,start,duration,waveform,volume){
  const osc=audioContext.createOscillator();
  const gain=audioContext.createGain();
 
@@ -702,12 +841,8 @@ function playTone(frequency,start,duration,
  const peak=Math.max(.0001,volume);
 
  gain.gain.setValueAtTime(.0001,start);
- gain.gain.exponentialRampToValueAtTime(
- peak,start+.025
- );
- gain.gain.exponentialRampToValueAtTime(
- .0001,start+duration
- );
+ gain.gain.exponentialRampToValueAtTime(peak,start+.025);
+ gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
 
  osc.connect(gain);
  gain.connect(audioContext.destination);
@@ -725,11 +860,8 @@ function playTone(frequency,start,duration,
 }
 
 function playAlarm(){
- if(!state.sound.enabled||
- state.sound.volume===0)return false;
-
- if(!audioContext||
- audioContext.state!=="running")return false;
+ if(!state.sound.enabled||state.sound.volume===0)return false;
+ if(!audioContext||audioContext.state!=="running")return false;
 
  stopAudio();
 
@@ -756,18 +888,10 @@ function playAlarm(){
   }else{
    const notes=[523.25,659.25,783.99,1046.5];
    notes.forEach((frequency,i)=>{
-    playTone(
-     frequency,
-     start+i*.38,
-     .7,
-     "sine",
-     volume*.2
-    );
+    playTone(frequency,start+i*.38,.7,"sine",volume*.2);
    });
   }
-
   return true;
-
  }catch(e){
   stopAudio();
   return false;
@@ -777,16 +901,9 @@ function playAlarm(){
 function renderSound(){
  const s=state.sound;
 
- $("soundToggle").textContent=
- t(s.enabled?"on":"off");
-
- $("soundToggle").classList.toggle(
- "sound-enabled",s.enabled
- );
-
- $("soundToggle").setAttribute(
- "aria-pressed",String(s.enabled)
- );
+ $("soundToggle").textContent=t(s.enabled?"on":"off");
+ $("soundToggle").classList.toggle("sound-enabled",s.enabled);
+ $("soundToggle").setAttribute("aria-pressed",String(s.enabled));
 
  $("soundType").value=s.type;
  $("soundVolume").value=s.volume;
@@ -794,19 +911,16 @@ function renderSound(){
 
  $("soundType").disabled=!s.enabled;
  $("soundVolume").disabled=!s.enabled;
- $("previewBtn").disabled=
- !s.enabled||s.volume===0;
+ $("previewBtn").disabled=!s.enabled||s.volume===0;
 }
 
 function toggleSound(){
  state.sound.enabled=!state.sound.enabled;
-
  if(state.sound.enabled){
   prepareAudio();
  }else{
   stopAudio();
  }
-
  save();
  renderSound();
 }
@@ -822,11 +936,8 @@ function changeSoundType(){
 
 function changeVolume(){
  const value=Number($("soundVolume").value);
-
  if(Number.isFinite(value)){
-  state.sound.volume=
-  Math.max(0,Math.min(100,value));
-
+  state.sound.volume=Math.max(0,Math.min(100,value));
   stopAudio();
   save();
   renderSound();
@@ -834,13 +945,11 @@ function changeVolume(){
 }
 
 async function previewSound(){
- if(!state.sound.enabled||
- state.sound.volume===0)return;
+ if(!state.sound.enabled||state.sound.volume===0)return;
 
  const ready=await prepareAudio();
 
- if(!state.sound.enabled||
- state.sound.volume===0)return;
+ if(!state.sound.enabled||state.sound.volume===0)return;
 
  if(!ready||!playAlarm()){
   toast(t("audioError"));
@@ -851,19 +960,20 @@ function elapsed(now=Date.now()){
  const v=state.timer;
  const extra=v.status==="running"?
  Math.max(0,now-v.startedAt):0;
- return Math.min(v.duration*60000,v.elapsed+extra);
+ return Math.min(v.duration*1000,v.elapsed+extra);
 }
 
 function remaining(){
- return Math.max(0,state.timer.duration*60000-elapsed());
+ return Math.max(0,state.timer.duration*1000-elapsed());
 }
 
 function timerText(ms){
  const sec=Math.ceil(ms/1000);
- const m=Math.floor(sec/60);
+ const h=Math.floor(sec/3600);
+ const m=Math.floor(sec%3600/60);
  const s=sec%60;
- return String(m).padStart(2,"0")+":"+
- String(s).padStart(2,"0");
+ const p=n=>String(n).padStart(2,"0");
+ return h>0?p(h)+":"+p(m)+":"+p(s):p(m)+":"+p(s);
 }
 
 function durationText(seconds){
@@ -905,40 +1015,235 @@ function isActive(){
  return ["running","paused"].includes(state.timer.status);
 }
 
+const wheelConfigs=[
+ {id:"hoursWheel",max:3,label:"hourUnit"},
+ {id:"minutesWheel",max:59,label:"minuteUnit"},
+ {id:"secondsWheel",max:59,label:"secondUnit"}
+];
+
+let pickerReady=false;
+let pickerSyncing=false;
+let pickerSyncToken=0;
+let pickerTimer=null;
+
+function wheelValue(el,max){
+ return Math.max(0,Math.min(max,
+ Math.round(el.scrollTop/ROW_HEIGHT)));
+}
+
+function highlightWheel(el,value){
+ [...el.children].forEach((item,i)=>{
+  item.classList.toggle("active",i===value);
+ });
+ el.setAttribute("aria-valuenow",String(value));
+}
+
+function clearPickerTimer(){
+ clearTimeout(pickerTimer);
+ pickerTimer=null;
+}
+
+function buildWheels(){
+ wheelConfigs.forEach(config=>{
+  const el=$(config.id);
+
+  for(let i=0;i<=config.max;i++){
+   const item=node(
+    "div",
+    "wheel-option",
+    config.id==="hoursWheel"?
+    String(i):String(i).padStart(2,"0")
+   );
+
+   item.onclick=()=>{
+    if(isActive()||storageLocked)return;
+    el.scrollTo({
+     top:i*ROW_HEIGHT,
+     behavior:"smooth"
+    });
+   };
+
+   el.append(item);
+  }
+
+  el.addEventListener("scroll",()=>{
+   const value=wheelValue(el,config.max);
+   highlightWheel(el,value);
+
+   if(!pickerReady||pickerSyncing||isActive())return;
+
+   clearPickerTimer();
+
+   pickerTimer=setTimeout(()=>{
+    if(!pickerSyncing&&!isActive()){
+     applyPicker();
+    }
+   },180);
+  },{passive:true});
+
+  el.addEventListener("keydown",event=>{
+   if(isActive()||storageLocked)return;
+   if(!["ArrowUp","ArrowDown","Home","End"].includes(event.key))return;
+
+   event.preventDefault();
+
+   let value=wheelValue(el,config.max);
+
+   if(event.key==="ArrowUp")value--;
+   if(event.key==="ArrowDown")value++;
+   if(event.key==="Home")value=0;
+   if(event.key==="End")value=config.max;
+
+   value=Math.max(0,Math.min(config.max,value));
+
+   el.scrollTop=value*ROW_HEIGHT;
+   applyPicker();
+  });
+ });
+
+ pickerReady=true;
+}
+
+function syncPicker(seconds=state.timer.duration){
+ if(!pickerReady)return;
+
+ clearPickerTimer();
+
+ pickerSyncing=true;
+ const token=++pickerSyncToken;
+
+ const values=[
+  Math.floor(seconds/3600),
+  Math.floor(seconds%3600/60),
+  seconds%60
+ ];
+
+ wheelConfigs.forEach((config,i)=>{
+  const el=$(config.id);
+  el.scrollTop=values[i]*ROW_HEIGHT;
+  highlightWheel(el,values[i]);
+ });
+
+ requestAnimationFrame(()=>{
+  requestAnimationFrame(()=>{
+   if(token===pickerSyncToken){
+    pickerSyncing=false;
+   }
+  });
+ });
+
+ renderPresets();
+}
+
+function readPicker(){
+ const h=wheelValue($("hoursWheel"),3);
+ const m=wheelValue($("minutesWheel"),59);
+ const s=wheelValue($("secondsWheel"),59);
+
+ return Math.max(1,Math.min(MAX_SECONDS,h*3600+m*60+s));
+}
+
+function applyPicker(){
+ clearPickerTimer();
+
+ if(!pickerReady||pickerSyncing||isActive()||storageLocked)return;
+
+ const seconds=readPicker();
+
+ if(seconds!==state.timer.duration){
+  state.durations[state.timer.mode]=seconds;
+  state.timer=newTimer(state.timer.mode,seconds);
+  save();
+ }
+
+ syncPicker(seconds);
+ renderTimer();
+}
+
+function setPreset(seconds){
+ if(isActive()||storageLocked||!validDuration(seconds))return;
+
+ clearPickerTimer();
+
+ state.durations[state.timer.mode]=seconds;
+ state.timer=newTimer(state.timer.mode,seconds);
+
+ save();
+ syncPicker(seconds);
+ renderTimer();
+}
+
+function renderPresets(){
+ document.querySelectorAll("[data-minutes]").forEach(button=>{
+  const minutes=Number(button.dataset.minutes);
+  button.textContent=state.lang==="ja"?
+  minutes+"分":minutes+" min";
+
+  button.classList.toggle(
+   "selected",
+   state.timer.duration===minutes*60
+  );
+
+  button.disabled=isActive()||storageLocked;
+ });
+}
+
 function renderTimer(){
  const v=state.timer;
  const left=remaining();
- $("timerDisplay").textContent=timerText(left);
+ const display=timerText(left);
+
+ $("timerDisplay").textContent=display;
+ $("timerDisplay").classList.toggle("long-time",display.length>5);
  $("timerStatus").textContent=t(v.status);
+
  $("progress").style.strokeDasharray=String(circumference);
  $("progress").style.strokeDashoffset=
- String(circumference*(1-left/(v.duration*60000)));
+ String(circumference*(1-left/(v.duration*1000)));
 
  $("startBtn").textContent=t(
  v.status==="running"?"pause":
  v.status==="paused"?"resume":"start"
  );
 
- $("duration").disabled=isActive();
- $("category").disabled=isActive()||v.mode!=="focus";
- $("note").disabled=isActive()||v.mode!=="focus";
- $("finishBtn").disabled=!isActive()||v.mode!=="focus";
- $("resetBtn").disabled=v.status==="ready";
+ $("startBtn").disabled=storageLocked;
+
+ const locked=isActive()||storageLocked;
+
+ $("durationPicker").classList.toggle("locked",locked);
+ $("durationPicker").setAttribute("aria-disabled",String(locked));
+
+ wheelConfigs.forEach(config=>{
+  const el=$(config.id);
+  el.tabIndex=locked?-1:0;
+  el.setAttribute("aria-disabled",String(locked));
+ });
+
+ $("category").disabled=locked||v.mode!=="focus";
+ $("note").disabled=locked||v.mode!=="focus";
+ $("finishBtn").disabled=storageLocked||!isActive()||v.mode!=="focus";
+ $("resetBtn").disabled=storageLocked||v.status==="ready";
 
  modes.forEach(m=>{
   $(m+"Mode").classList.toggle("selected",v.mode===m);
   $(m+"Mode").setAttribute("aria-pressed",String(v.mode===m));
+  $(m+"Mode").disabled=storageLocked;
  });
+
+ renderPresets();
 }
 
 function renderStats(){
  const today=dayStart();
  const week=weekStart();
  const now=Date.now();
+
  const todayItems=state.history.filter(r=>
  r.endedAt>=today&&r.endedAt<=now);
+
  const weekItems=state.history.filter(r=>
  r.endedAt>=week&&r.endedAt<=now);
+
  const sum=items=>items.reduce((n,r)=>n+r.seconds,0);
 
  $("todayTotal").textContent=durationText(sum(todayItems));
@@ -947,6 +1252,7 @@ function renderStats(){
 
  const container=$("categoryStats");
  container.replaceChildren();
+
  const total=sum(todayItems);
 
  if(!total){
@@ -962,13 +1268,17 @@ function renderStats(){
  .forEach(r=>{
   const row=node("div","category-row");
   const top=node("div","category-top");
+
   top.append(
    node("span","",t(r.category)),
    node("strong","",fullDurationText(r.seconds))
   );
+
   const bar=node("div","bar");
   const fill=node("span");
+
   fill.style.width=(r.seconds/total*100)+"%";
+
   bar.append(fill);
   row.append(top,bar);
   container.append(row);
@@ -988,6 +1298,7 @@ function renderHistory(){
  .forEach(r=>{
   const row=node("div","history-item");
   const left=node("div");
+
   left.append(node("div","history-title",t(r.category)));
 
   const date=new Intl.DateTimeFormat(
@@ -1005,10 +1316,12 @@ function renderHistory(){
   }
 
   const right=node("div","history-right");
+
   right.append(node("strong","",fullDurationText(r.seconds)));
 
   const del=node("button","",t("remove"));
   del.onclick=()=>deleteRecord(r.id);
+
   right.append(del);
   row.append(left,right);
   container.append(row);
@@ -1027,6 +1340,7 @@ function render(){
  });
 
  $("category").replaceChildren();
+
  categories.forEach(c=>{
   const opt=node("option","",t(c));
   opt.value=c;
@@ -1036,8 +1350,12 @@ function render(){
  $("category").value=state.category;
  $("note").value=state.note;
  $("note").placeholder=t("notePlaceholder");
- $("duration").value=state.timer.duration;
 
+ wheelConfigs.forEach(config=>{
+  $(config.id).setAttribute("aria-label",t(config.label));
+ });
+
+ syncPicker();
  renderTimer();
  renderStats();
  renderHistory();
@@ -1058,29 +1376,23 @@ function toggleTheme(){
 
 function setMode(mode){
  checkCompletion();
- if(!modes.includes(mode)||mode===state.timer.mode)return;
- if(isActive()&&!confirm(t("confirmMode")))return;
- stopAudio();
- state.timer=newTimer(mode,state.durations[mode]);
- save();
- render();
-}
 
-function changeDuration(){
- if(isActive())return;
- const n=Number($("duration").value);
- if(!Number.isInteger(n)||n<1||n>180){
-  $("duration").value=state.timer.duration;
-  return;
- }
- state.durations[state.timer.mode]=n;
- state.timer=newTimer(state.timer.mode,n);
+ if(storageLocked||!modes.includes(mode)||mode===state.timer.mode)return;
+
+ if(isActive()&&!confirm(t("confirmMode")))return;
+
+ clearPickerTimer();
+ stopAudio();
+
+ state.timer=newTimer(mode,state.durations[mode]);
+
  save();
  render();
 }
 
 function changeCategory(){
- if(isActive())return;
+ if(isActive()||storageLocked)return;
+
  if(categories.includes($("category").value)){
   state.category=$("category").value;
   save();
@@ -1088,17 +1400,25 @@ function changeCategory(){
 }
 
 function changeNote(){
- if(isActive())return;
+ if(isActive()||storageLocked)return;
+
  state.note=$("note").value;
  save();
 }
 
 function toggleTimer(){
+ if(storageLocked)return;
+
  if(state.sound.enabled){
   prepareAudio();
  }
 
  checkCompletion();
+
+ if(!isActive()&&!pickerSyncing){
+  applyPicker();
+ }
+
  stopAudio();
 
  const v=state.timer;
@@ -1112,34 +1432,49 @@ function toggleTimer(){
   if(v.status==="completed"){
    state.timer=newTimer(v.mode,state.durations[v.mode]);
   }
+
   const current=state.timer;
+
   if(current.firstStartedAt===null){
    current.firstStartedAt=now;
   }
+
   current.startedAt=now;
   current.status="running";
  }
+
+ clearPickerTimer();
+ syncPicker();
 
  save();
  renderTimer();
 }
 
 function resetTimer(){
+ if(storageLocked)return;
+
  checkCompletion();
+
  if(isActive()&&!confirm(t("confirmReset")))return;
+
+ clearPickerTimer();
  stopAudio();
+
  const mode=state.timer.mode;
+
  state.timer=newTimer(mode,state.durations[mode]);
+
  save();
  render();
 }
 
 function completeTimer(natural=false){
  const v=state.timer;
- if(!isActive())return;
+
+ if(!isActive()||storageLocked)return;
 
  const now=Date.now();
- const ms=natural?v.duration*60000:elapsed(now);
+ const ms=natural?v.duration*1000:elapsed(now);
  const seconds=Math.floor(ms/1000);
 
  if(v.mode==="focus"&&seconds<1){
@@ -1151,7 +1486,7 @@ function completeTimer(natural=false){
  const oldHistory=state.history;
 
  const endedAt=natural&&v.status==="running"?
- v.startedAt+Math.max(0,v.duration*60000-v.elapsed):now;
+ v.startedAt+Math.max(0,v.duration*1000-v.elapsed):now;
 
  if(v.mode==="focus"&&!state.history.some(r=>r.id===v.id)){
   state.history=[...state.history,{
@@ -1175,6 +1510,7 @@ function completeTimer(natural=false){
  }
 
  render();
+
  toast(t(v.mode==="focus"?"saved":"breakDone"));
 
  if(natural&&state.sound.enabled){
@@ -1184,6 +1520,7 @@ function completeTimer(natural=false){
 
 function finishEarly(){
  checkCompletion();
+
  if(state.timer.mode==="focus"&&isActive()){
   stopAudio();
   completeTimer(false);
@@ -1197,13 +1534,18 @@ function checkCompletion(){
 }
 
 function deleteRecord(id){
+ if(storageLocked)return;
  if(!confirm(t("confirmDelete")))return;
+
  const old=state.history;
+
  state.history=state.history.filter(r=>r.id!==id);
+
  if(!save()){
   state.history=old;
   return;
  }
+
  renderStats();
  renderHistory();
 }
@@ -1211,6 +1553,7 @@ function deleteRecord(id){
 function backupStamp(){
  const d=new Date();
  const p=n=>String(n).padStart(2,"0");
+
  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+
  p(d.getDate())+"-"+p(d.getHours())+
  p(d.getMinutes())+p(d.getSeconds());
@@ -1218,9 +1561,16 @@ function backupStamp(){
 
 function exportData(){
  checkCompletion();
+
+ if(storageLocked){
+  toast(t("storageError"));
+  return;
+ }
+
  const data={
   app:"FOCUS OS",
   version:VERSION,
+  durationUnit:"seconds",
   exportedAt:new Date().toISOString(),
   history:state.history,
   durations:state.durations,
@@ -1236,17 +1586,22 @@ function exportData(){
 
  const url=URL.createObjectURL(blob);
  const a=document.createElement("a");
+
  a.href=url;
  a.download="focus-os-backup-"+backupStamp()+".json";
+
  document.body.append(a);
  a.click();
  a.remove();
+
  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 
 async function importData(event){
  const file=event.target.files[0];
+
  event.target.value="";
+
  if(!file)return;
 
  checkCompletion();
@@ -1274,14 +1629,16 @@ async function importData(event){
   if(!confirm(t("confirmImport")))return;
 
   const old=JSON.stringify(state);
+  const oldLocked=storageLocked;
+
+  const unit=data.durationUnit==="seconds"?
+  "seconds":"minutes";
 
   state.history=data.history;
 
   modes.forEach(m=>{
-   const n=data.durations?.[m];
-   if(Number.isInteger(n)&&n>=1&&n<=180){
-    state.durations[m]=n;
-   }
+   const n=readDuration(data.durations?.[m],unit);
+   if(n!==null)state.durations[m]=n;
   });
 
   if(categories.includes(data.category)){
@@ -1292,16 +1649,19 @@ async function importData(event){
    state.note=data.note.slice(0,200);
   }
 
-  state.sound=normalizeSound(
-   data.sound,state.sound
-  );
+  state.sound=normalizeSound(data.sound,state.sound);
 
+  clearPickerTimer();
   stopAudio();
 
+  state.durationUnit="seconds";
   state.timer=newTimer("focus",state.durations.focus);
+
+  storageLocked=false;
 
   if(!save()){
    state=JSON.parse(old);
+   storageLocked=oldLocked;
    return;
   }
 
@@ -1313,6 +1673,7 @@ async function importData(event){
  }
 }
 
+buildWheels();
 render();
 checkCompletion();
 
