@@ -183,7 +183,11 @@ input,select{
  border-bottom:1px solid var(--line);
 }
 .history-item:last-child{border-bottom:none}
-.history-title{font-size:15px;font-weight:700}
+.history-title{
+ font-size:15px;
+ font-weight:700;
+ overflow-wrap:anywhere;
+}
 .history-detail{
  color:var(--muted);
  font-size:12px;
@@ -215,6 +219,8 @@ input,select{
  gap:8px;
  font-size:13px;
 }
+.category-top span{overflow-wrap:anywhere}
+.category-top strong{flex-shrink:0}
 .bar{
  height:6px;
  background:var(--line);
@@ -310,18 +316,10 @@ input[type="range"]{
  touch-action:pan-y;
  padding:56px 0;
  mask-image:linear-gradient(
- to bottom,
- transparent,
- #000 32%,
- #000 68%,
- transparent
+ to bottom,transparent,#000 32%,#000 68%,transparent
  );
  -webkit-mask-image:linear-gradient(
- to bottom,
- transparent,
- #000 32%,
- #000 68%,
- transparent
+ to bottom,transparent,#000 32%,#000 68%,transparent
  );
 }
 .wheel::-webkit-scrollbar{display:none}
@@ -366,6 +364,58 @@ input[type="range"]{
  border-radius:9px;
  white-space:nowrap;
 }
+.category-manager-button{
+ width:100%;
+ margin-top:8px;
+ padding:9px;
+ font-size:12px;
+}
+.category-manager{
+ border:1px solid var(--line);
+ border-radius:12px;
+ margin-top:10px;
+ padding:12px;
+ background:var(--input);
+}
+.category-manager fieldset{
+ border:0;
+ margin:0;
+ padding:0;
+ min-width:0;
+}
+.category-edit-row{
+ display:flex;
+ align-items:center;
+ gap:6px;
+ padding:8px 0;
+ border-bottom:1px solid var(--line);
+}
+.category-edit-row input{flex:1;min-width:0}
+.category-edit-row button{
+ font-size:12px;
+ padding:9px;
+ white-space:nowrap;
+ flex-shrink:0;
+}
+.category-edit-row .delete-category{
+ color:var(--danger);
+}
+.category-add-row{
+ display:flex;
+ gap:6px;
+ margin-top:12px;
+}
+.category-add-row input{flex:1;min-width:0}
+.category-add-row button{
+ flex-shrink:0;
+ font-size:12px;
+}
+.category-hint{
+ font-size:12px;
+ color:var(--muted);
+ line-height:1.6;
+ margin:10px 0 0;
+}
 .footer{
  text-align:center;
  margin-top:30px;
@@ -400,7 +450,7 @@ input[type="range"]{
  <div>
   <h1>FOCUS OS</h1>
   <small>Focus. Track. Improve.</small>
-  <div class="version">v1.0.4</div>
+  <div class="version">v1.0.5</div>
  </div>
  <div class="controls">
   <button id="langBtn" onclick="toggleLang()">EN</button>
@@ -414,7 +464,6 @@ input[type="range"]{
   <button id="shortMode" onclick="setMode('short')" data-t="short"></button>
   <button id="longMode" onclick="setMode('long')" data-t="long"></button>
  </div>
-
  <div class="timer">
   <svg viewBox="0 0 240 240" aria-hidden="true">
    <circle class="track" cx="120" cy="120" r="106" fill="none" stroke-width="8"/>
@@ -433,7 +482,6 @@ input[type="range"]{
  <button class="full" id="finishBtn" onclick="finishEarly()" data-t="finish"></button>
 
  <label data-t="duration"></label>
-
  <div class="picker" id="durationPicker">
   <div class="picker-highlight"></div>
   <div class="wheel-grid">
@@ -461,6 +509,24 @@ input[type="range"]{
 
  <label for="category" data-t="category"></label>
  <select id="category" onchange="changeCategory()"></select>
+
+ <button id="manageCategoryBtn"
+  class="category-manager-button"
+  onclick="toggleCategoryManager()"
+  aria-expanded="false"
+  aria-controls="categoryManager">
+ </button>
+
+ <div class="category-manager" id="categoryManager" hidden>
+  <fieldset id="categoryFields">
+   <div id="categoryEditorList"></div>
+   <div class="category-add-row">
+    <input id="newCategoryName" maxlength="50" autocomplete="off">
+    <button onclick="addCategory()" data-t="addCategory"></button>
+   </div>
+   <p class="category-hint" data-t="categoryHint"></p>
+  </fieldset>
+ </div>
 
  <label for="note" data-t="note"></label>
  <input id="note" maxlength="200" oninput="changeNote()">
@@ -501,7 +567,6 @@ input[type="range"]{
    <label for="soundToggle" data-t="alarmSound"></label>
    <button id="soundToggle" onclick="toggleSound()"></button>
   </div>
-
   <label for="soundType" data-t="soundType"></label>
   <select id="soundType" onchange="changeSoundType()">
    <option value="bell" data-t="bell"></option>
@@ -514,7 +579,6 @@ input[type="range"]{
    <span id="volumeValue">70%</span>
   </label>
   <input id="soundVolume" type="range" min="0" max="100" step="5" oninput="changeVolume()">
-
   <button class="full" id="previewBtn" onclick="previewSound()" data-t="preview"></button>
   <p class="sound-hint" data-t="soundHint"></p>
  </div>
@@ -544,12 +608,12 @@ input[type="range"]{
 "use strict";
 
 const KEY="focus_os_v1";
-const VERSION="1.0.4";
+const VERSION="1.0.5";
 const MAX_SECONDS=10800;
 const ROW_HEIGHT=40;
+const NO_CATEGORY="__none";
 const $=id=>document.getElementById(id);
 const modes=["focus","short","long"];
-const categories=["career","english","ai","reading","other"];
 const soundTypes=["bell","digital","soft"];
 const circumference=2*Math.PI*106;
 
@@ -567,8 +631,6 @@ const words={
  data:"データ管理",backup:"バックアップ",
  restore:"データ復元",remove:"削除",
  empty:"まだ集中記録がありません。",
- career:"転職活動",english:"英語学習",
- ai:"AI制作",reading:"読書",other:"その他",
  light:"ライト",dark:"ダーク",
  privacy:"データは端末内に保存されます。定期的にバックアップしてください。",
  background:"画面を閉じても時刻を基準に残り時間を再計算します。バックグラウンドでの通知は保証されません。",
@@ -591,7 +653,23 @@ const words={
  bell:"ベル",digital:"電子音",soft:"穏やかな音",
  volume:"音量",preview:"試聴",on:"オン",off:"オフ",
  soundHint:"集中・休憩の終了時に音が鳴ります。画面ロック中、バックグラウンド、消音モードでの再生は保証されません。",
- audioError:"音声を再生できませんでした。端末の音量やブラウザの設定を確認してください。"
+ audioError:"音声を再生できませんでした。端末の音量やブラウザの設定を確認してください。",
+ manageCategories:"カテゴリーを編集",
+ closeCategories:"カテゴリー編集を閉じる",
+ addCategory:"追加",
+ saveCategory:"保存",
+ categoryPlaceholder:"新しいカテゴリー名",
+ categoryHint:"自由に追加・名称変更・削除できます。カテゴリーを削除しても過去の集中記録は残ります。",
+ noCategory:"カテゴリーなし",
+ noCategories:"カテゴリーがありません。",
+ categoryAdded:"カテゴリーを追加しました。",
+ categoryUpdated:"カテゴリーを更新しました。",
+ categoryDeleted:"カテゴリーを削除しました。",
+ categoryExists:"同じ名前のカテゴリーがあります。",
+ categoryRequired:"カテゴリー名を入力してください。",
+ confirmCategoryDelete:"このカテゴリーを削除しますか？過去の集中記録は残ります。",
+ categoryRestored:"カテゴリーを復元しました。",
+ categoryLimit:"カテゴリー名は50文字以内で入力してください。"
  },
  en:{
  focus:"Focus",short:"Short break",long:"Long break",
@@ -606,8 +684,6 @@ const words={
  data:"Data management",backup:"Export backup",
  restore:"Restore backup",remove:"Delete",
  empty:"No focus sessions yet.",
- career:"Career",english:"English",
- ai:"AI development",reading:"Reading",other:"Other",
  light:"Light",dark:"Dark",
  privacy:"Your data stays on this device. Export backups regularly.",
  background:"Remaining time is recalculated when you return. Background notifications are not guaranteed.",
@@ -631,7 +707,23 @@ const words={
  volume:"Volume",preview:"Preview sound",
  on:"On",off:"Off",
  soundHint:"An alarm plays when a focus session or break ends. Playback is not guaranteed when the screen is locked, the app is in the background, or silent mode is enabled.",
- audioError:"Unable to play audio. Check your device volume and browser settings."
+ audioError:"Unable to play audio. Check your device volume and browser settings.",
+ manageCategories:"Manage categories",
+ closeCategories:"Close category settings",
+ addCategory:"Add",
+ saveCategory:"Save",
+ categoryPlaceholder:"New category name",
+ categoryHint:"Add, rename or delete categories freely. Deleting a category will not erase past focus sessions.",
+ noCategory:"No category",
+ noCategories:"No categories yet.",
+ categoryAdded:"Category added.",
+ categoryUpdated:"Category updated.",
+ categoryDeleted:"Category deleted.",
+ categoryExists:"A category with this name already exists.",
+ categoryRequired:"Enter a category name.",
+ confirmCategoryDelete:"Delete this category? Past focus sessions will be kept.",
+ categoryRestored:"Category restored.",
+ categoryLimit:"Use 50 characters or fewer."
  }
 };
 
@@ -656,13 +748,97 @@ function newTimer(mode="focus",duration=1500){
  };
 }
 
+function defaultCategories(){
+ return[
+  {id:"work",ja:"仕事",en:"Work",archived:false},
+  {id:"study",ja:"学習",en:"Study",archived:false},
+  {id:"personal",ja:"個人活動",en:"Personal",archived:false},
+  {id:"reading",ja:"読書",en:"Reading",archived:false},
+  {id:"other",ja:"その他",en:"Other",archived:false}
+ ];
+}
+
+function legacyCategories(){
+ return[
+  {id:"career",ja:"転職活動",en:"Career",archived:false},
+  {id:"english",ja:"英語学習",en:"English",archived:false},
+  {id:"ai",ja:"AI制作",en:"AI development",archived:false},
+  {id:"reading",ja:"読書",en:"Reading",archived:false},
+  {id:"other",ja:"その他",en:"Other",archived:false}
+ ];
+}
+
+function validCategoryId(id){
+ return typeof id==="string"&&
+ id.length>0&&id.length<=100;
+}
+
+function validCategoryName(name){
+ return typeof name==="string"&&
+ name.trim().length>0&&name.length<=50;
+}
+
+function validCategoryList(list){
+ return Array.isArray(list)&&
+ list.every(c=>
+  c&&
+  validCategoryId(c.id)&&
+  c.id!==NO_CATEGORY&&
+  validCategoryName(c.ja)&&
+  validCategoryName(c.en)&&
+  typeof c.archived==="boolean"
+ )&&new Set(list.map(c=>c.id)).size===list.length;
+}
+
+function readCategories(data){
+ if(Object.prototype.hasOwnProperty.call(data,"categoryList")){
+  if(!validCategoryList(data.categoryList)){
+   throw new Error("Invalid categories");
+  }
+  return data.categoryList.map(c=>({...c}));
+ }
+
+ const old=legacyCategories();
+
+ const hasExistingData=
+ (Array.isArray(data.history)&&data.history.length>0)||
+ ["running","paused"].includes(data.timer?.status)||
+ (typeof data.note==="string"&&data.note.trim()!=="")||
+ old.some(c=>c.id===data.category&&c.id!=="career");
+
+ return hasExistingData?old:defaultCategories();
+}
+
+function validateCategoryReferences(data,list){
+ const ids=new Set(list.map(c=>c.id));
+ ids.add(NO_CATEGORY);
+
+ if(!data.history.every(r=>ids.has(r.category))){
+  throw new Error("Unknown record category");
+ }
+}
+
+function readSelectedCategory(data,list){
+ const available=list.filter(c=>!c.archived);
+
+ if(data.category===NO_CATEGORY)return NO_CATEGORY;
+
+ if(available.some(c=>c.id===data.category)){
+  return data.category;
+ }
+
+ return available[0]?.id||NO_CATEGORY;
+}
+
 function defaultSound(){
  return{enabled:true,type:"bell",volume:70};
 }
 
 function normalizeSound(data,fallback=defaultSound()){
  const result={...fallback};
+
  if(!data||typeof data!=="object")return result;
+
  if(typeof data.enabled==="boolean"){
   result.enabled=data.enabled;
  }
@@ -673,6 +849,7 @@ function normalizeSound(data,fallback=defaultSound()){
  data.volume>=0&&data.volume<=100){
   result.volume=Math.round(data.volume/5)*5;
  }
+
  return result;
 }
 
@@ -681,7 +858,8 @@ let state={
  lang:"ja",
  theme:"dark",
  durations:{focus:1500,short:300,long:900},
- category:"career",
+ category:"work",
+ categoryList:defaultCategories(),
  note:"",
  history:[],
  timer:newTimer(),
@@ -694,7 +872,7 @@ let storageLocked=false;
 function validRecord(r){
  return r&&
  typeof r.id==="string"&&
- categories.includes(r.category)&&
+ validCategoryId(r.category)&&
  Number.isInteger(r.seconds)&&
  r.seconds>0&&r.seconds<=MAX_SECONDS&&
  typeof r.note==="string"&&
@@ -722,12 +900,15 @@ function validTimer(v){
 
 function readDuration(value,unit){
  if(!Number.isInteger(value))return null;
+
  const seconds=unit==="seconds"?value:value*60;
+
  return validDuration(seconds)?seconds:null;
 }
 
 try{
  const raw=localStorage.getItem(KEY);
+
  if(raw){
   const data=JSON.parse(raw);
   const unit=data.durationUnit==="seconds"?
@@ -744,11 +925,14 @@ try{
    throw new Error("Invalid data");
   }
 
+  const categoryList=readCategories(data);
+  validateCategoryReferences(data,categoryList);
+
   state.lang=data.lang==="en"?"en":"ja";
   state.theme=data.theme==="light"?"light":"dark";
   state.history=data.history;
-  state.category=categories.includes(data.category)?
-  data.category:"career";
+  state.categoryList=categoryList;
+  state.category=readSelectedCategory(data,categoryList);
   state.note=typeof data.note==="string"?data.note:"";
 
   modes.forEach(m=>{
@@ -771,6 +955,7 @@ function save(){
   toast(t("storageError"));
   return false;
  }
+
  try{
   localStorage.setItem(KEY,JSON.stringify(state));
   return true;
@@ -784,7 +969,9 @@ function toast(message){
  const el=$("toast");
  el.textContent=message;
  el.style.display="block";
+
  clearTimeout(toast.timer);
+
  toast.timer=setTimeout(()=>{
   el.style.display="none";
  },2800);
@@ -792,10 +979,268 @@ function toast(message){
 
 function node(tag,cls,text){
  const el=document.createElement(tag);
+
  if(cls)el.className=cls;
  if(text!==undefined)el.textContent=text;
+
  return el;
 }
+
+function activeCategories(){
+ return state.categoryList.filter(c=>!c.archived);
+}
+
+function categoryName(id){
+ if(id===NO_CATEGORY)return t("noCategory");
+
+ const c=state.categoryList.find(c=>c.id===id);
+
+ return c?c[state.lang]:id;
+}
+
+function categoryNameKey(name){
+ return name.trim().normalize("NFKC").toLowerCase();
+}
+
+function categoryMatches(c,name){
+ const key=categoryNameKey(name);
+
+ return categoryNameKey(c.ja)===key||
+ categoryNameKey(c.en)===key;
+}
+
+function categoryEditingLocked(){
+ return storageLocked||isActive()||state.timer.mode!=="focus";
+}
+
+function commitCategories(list,selected,message){
+ const previousList=state.categoryList;
+ const previousSelected=state.category;
+
+ state.categoryList=list;
+ state.category=selected;
+
+ if(!save()){
+  state.categoryList=previousList;
+  state.category=previousSelected;
+  renderCategories();
+  return false;
+ }
+
+ renderCategories();
+ renderStats();
+ renderHistory();
+ renderTimer();
+
+ if(message)toast(t(message));
+
+ return true;
+}
+
+function addCategory(){
+ if(categoryEditingLocked())return;
+
+ const input=$("newCategoryName");
+ const name=input.value.trim();
+
+ if(!name){
+  toast(t("categoryRequired"));
+  return;
+ }
+
+ if(!validCategoryName(name)){
+  toast(t("categoryLimit"));
+  return;
+ }
+
+ if(activeCategories().some(c=>categoryMatches(c,name))){
+  toast(t("categoryExists"));
+  return;
+ }
+
+ const archived=state.categoryList.find(c=>
+  c.archived&&categoryMatches(c,name)
+ );
+
+ if(archived){
+  const list=state.categoryList.map(c=>
+   c.id===archived.id?{...c,archived:false}:c
+  );
+
+  if(commitCategories(list,archived.id,"categoryRestored")){
+   input.value="";
+  }
+
+  return;
+ }
+
+ const id="custom-"+uid();
+
+ const list=[
+  ...state.categoryList,
+  {id,ja:name,en:name,archived:false}
+ ];
+
+ if(commitCategories(list,id,"categoryAdded")){
+  input.value="";
+ }
+}
+
+function renameCategory(id,value){
+ if(categoryEditingLocked())return;
+
+ const current=activeCategories().find(c=>c.id===id);
+ if(!current)return;
+
+ const name=value.trim();
+
+ if(!name){
+  toast(t("categoryRequired"));
+  return;
+ }
+
+ if(!validCategoryName(name)){
+  toast(t("categoryLimit"));
+  return;
+ }
+
+ if(name===current[state.lang])return;
+
+ if(activeCategories().some(c=>
+  c.id!==id&&categoryMatches(c,name)
+ )){
+  toast(t("categoryExists"));
+  return;
+ }
+
+ const list=state.categoryList.map(c=>
+  c.id===id?{...c,ja:name,en:name}:c
+ );
+
+ commitCategories(list,state.category,"categoryUpdated");
+}
+
+function deleteCategory(id){
+ if(categoryEditingLocked())return;
+
+ if(!activeCategories().some(c=>c.id===id))return;
+
+ if(!confirm(t("confirmCategoryDelete")))return;
+
+ const list=state.categoryList.map(c=>
+  c.id===id?{...c,archived:true}:c
+ );
+
+ const selected=state.category===id?
+ (list.find(c=>!c.archived)?.id||NO_CATEGORY):
+ state.category;
+
+ commitCategories(list,selected,"categoryDeleted");
+}
+
+function toggleCategoryManager(){
+ if(categoryEditingLocked())return;
+
+ const manager=$("categoryManager");
+
+ manager.hidden=!manager.hidden;
+
+ $("manageCategoryBtn").setAttribute(
+  "aria-expanded",String(!manager.hidden)
+ );
+
+ $("manageCategoryBtn").textContent=t(
+  manager.hidden?"manageCategories":"closeCategories"
+ );
+
+ if(!manager.hidden)renderCategoryEditor();
+}
+
+function renderCategoryEditor(){
+ const list=$("categoryEditorList");
+
+ list.replaceChildren();
+
+ const categories=activeCategories();
+
+ if(!categories.length){
+  list.append(node("div","empty",t("noCategories")));
+ }
+
+ categories.forEach(c=>{
+  const row=node("div","category-edit-row");
+
+  const input=node("input");
+  input.type="text";
+  input.maxLength=50;
+  input.value=c[state.lang];
+  input.setAttribute("aria-label",c[state.lang]);
+
+  const saveBtn=node("button","",t("saveCategory"));
+
+  saveBtn.onclick=()=>renameCategory(c.id,input.value);
+
+  input.addEventListener("keydown",event=>{
+   if(event.key==="Enter"){
+    event.preventDefault();
+    renameCategory(c.id,input.value);
+   }
+  });
+
+  const deleteBtn=node(
+   "button","delete-category",t("remove")
+  );
+
+  deleteBtn.onclick=()=>deleteCategory(c.id);
+
+  row.append(input,saveBtn,deleteBtn);
+
+  list.append(row);
+ });
+
+ $("newCategoryName").placeholder=t("categoryPlaceholder");
+
+ $("newCategoryName").setAttribute(
+  "aria-label",t("categoryPlaceholder")
+ );
+}
+
+function renderCategories(){
+ const select=$("category");
+
+ select.replaceChildren();
+
+ activeCategories().forEach(c=>{
+  const option=node("option","",c[state.lang]);
+  option.value=c.id;
+  select.append(option);
+ });
+
+ const none=node("option","",t("noCategory"));
+ none.value=NO_CATEGORY;
+ select.append(none);
+
+ select.value=state.category;
+
+ if(select.value!==state.category){
+  select.value=NO_CATEGORY;
+ }
+
+ const manager=$("categoryManager");
+
+ $("manageCategoryBtn").textContent=t(
+  manager.hidden?"manageCategories":"closeCategories"
+ );
+
+ renderCategoryEditor();
+}
+
+$("newCategoryName").addEventListener("keydown",event=>{
+ if(event.key==="Enter"){
+  event.preventDefault();
+  addCategory();
+ }
+});
 
 let audioContext=null;
 let activeAudio=[];
@@ -828,6 +1273,7 @@ function stopAudio(){
  activeAudio.forEach(osc=>{
   try{osc.stop()}catch(e){}
  });
+
  activeAudio=[];
 }
 
@@ -887,11 +1333,14 @@ function playAlarm(){
    }
   }else{
    const notes=[523.25,659.25,783.99,1046.5];
+
    notes.forEach((frequency,i)=>{
     playTone(frequency,start+i*.38,.7,"sine",volume*.2);
    });
   }
+
   return true;
+
  }catch(e){
   stopAudio();
   return false;
@@ -902,8 +1351,14 @@ function renderSound(){
  const s=state.sound;
 
  $("soundToggle").textContent=t(s.enabled?"on":"off");
- $("soundToggle").classList.toggle("sound-enabled",s.enabled);
- $("soundToggle").setAttribute("aria-pressed",String(s.enabled));
+
+ $("soundToggle").classList.toggle(
+  "sound-enabled",s.enabled
+ );
+
+ $("soundToggle").setAttribute(
+  "aria-pressed",String(s.enabled)
+ );
 
  $("soundType").value=s.type;
  $("soundVolume").value=s.volume;
@@ -916,11 +1371,13 @@ function renderSound(){
 
 function toggleSound(){
  state.sound.enabled=!state.sound.enabled;
+
  if(state.sound.enabled){
   prepareAudio();
  }else{
   stopAudio();
  }
+
  save();
  renderSound();
 }
@@ -928,7 +1385,9 @@ function toggleSound(){
 function changeSoundType(){
  if(soundTypes.includes($("soundType").value)){
   stopAudio();
+
   state.sound.type=$("soundType").value;
+
   save();
   renderSound();
  }
@@ -936,8 +1395,10 @@ function changeSoundType(){
 
 function changeVolume(){
  const value=Number($("soundVolume").value);
+
  if(Number.isFinite(value)){
   state.sound.volume=Math.max(0,Math.min(100,value));
+
   stopAudio();
   save();
   renderSound();
@@ -958,8 +1419,10 @@ async function previewSound(){
 
 function elapsed(now=Date.now()){
  const v=state.timer;
+
  const extra=v.status==="running"?
  Math.max(0,now-v.startedAt):0;
+
  return Math.min(v.duration*1000,v.elapsed+extra);
 }
 
@@ -973,6 +1436,7 @@ function timerText(ms){
  const m=Math.floor(sec%3600/60);
  const s=sec%60;
  const p=n=>String(n).padStart(2,"0");
+
  return h>0?p(h)+":"+p(m)+":"+p(s):p(m)+":"+p(s);
 }
 
@@ -981,9 +1445,11 @@ function durationText(seconds){
  const m=Math.floor(seconds%3600/60);
  const s=seconds%60;
  const parts=[];
+
  if(h)parts.push(h+t("hour"));
  if(m||h)parts.push(m+t("minute"));
  if(!h&&!m)parts.push(s+t("second"));
+
  return parts.join(state.lang==="en"?" ":"");
 }
 
@@ -992,9 +1458,11 @@ function fullDurationText(seconds){
  const m=Math.floor(seconds%3600/60);
  const s=seconds%60;
  const parts=[];
+
  if(h)parts.push(h+t("hour"));
  if(m)parts.push(m+t("minute"));
  if(s||!parts.length)parts.push(s+t("second"));
+
  return parts.join(state.lang==="en"?" ":"");
 }
 
@@ -1006,8 +1474,10 @@ function dayStart(){
 
 function weekStart(){
  const d=new Date();
+
  d.setHours(0,0,0,0);
  d.setDate(d.getDate()-((d.getDay()+6)%7));
+
  return d.getTime();
 }
 
@@ -1035,6 +1505,7 @@ function highlightWheel(el,value){
  [...el.children].forEach((item,i)=>{
   item.classList.toggle("active",i===value);
  });
+
  el.setAttribute("aria-valuenow",String(value));
 }
 
@@ -1057,6 +1528,7 @@ function buildWheels(){
 
    item.onclick=()=>{
     if(isActive()||storageLocked)return;
+
     el.scrollTo({
      top:i*ROW_HEIGHT,
      behavior:"smooth"
@@ -1068,6 +1540,7 @@ function buildWheels(){
 
   el.addEventListener("scroll",()=>{
    const value=wheelValue(el,config.max);
+
    highlightWheel(el,value);
 
    if(!pickerReady||pickerSyncing||isActive())return;
@@ -1079,10 +1552,12 @@ function buildWheels(){
      applyPicker();
     }
    },180);
+
   },{passive:true});
 
   el.addEventListener("keydown",event=>{
    if(isActive()||storageLocked)return;
+
    if(!["ArrowUp","ArrowDown","Home","End"].includes(event.key))return;
 
    event.preventDefault();
@@ -1110,6 +1585,7 @@ function syncPicker(seconds=state.timer.duration){
  clearPickerTimer();
 
  pickerSyncing=true;
+
  const token=++pickerSyncToken;
 
  const values=[
@@ -1120,7 +1596,9 @@ function syncPicker(seconds=state.timer.duration){
 
  wheelConfigs.forEach((config,i)=>{
   const el=$(config.id);
+
   el.scrollTop=values[i]*ROW_HEIGHT;
+
   highlightWheel(el,values[i]);
  });
 
@@ -1153,6 +1631,7 @@ function applyPicker(){
  if(seconds!==state.timer.duration){
   state.durations[state.timer.mode]=seconds;
   state.timer=newTimer(state.timer.mode,seconds);
+
   save();
  }
 
@@ -1176,6 +1655,7 @@ function setPreset(seconds){
 function renderPresets(){
  document.querySelectorAll("[data-minutes]").forEach(button=>{
   const minutes=Number(button.dataset.minutes);
+
   button.textContent=state.lang==="ja"?
   minutes+"分":minutes+" min";
 
@@ -1194,39 +1674,61 @@ function renderTimer(){
  const display=timerText(left);
 
  $("timerDisplay").textContent=display;
- $("timerDisplay").classList.toggle("long-time",display.length>5);
- $("timerStatus").textContent=t(v.status);
 
+ $("timerDisplay").classList.toggle(
+  "long-time",display.length>5
+ );
+
+ $("timerStatus").textContent=t(v.status);
  $("progress").style.strokeDasharray=String(circumference);
+
  $("progress").style.strokeDashoffset=
  String(circumference*(1-left/(v.duration*1000)));
 
  $("startBtn").textContent=t(
- v.status==="running"?"pause":
- v.status==="paused"?"resume":"start"
+  v.status==="running"?"pause":
+  v.status==="paused"?"resume":"start"
  );
 
  $("startBtn").disabled=storageLocked;
 
  const locked=isActive()||storageLocked;
+ const categoryLocked=locked||v.mode!=="focus";
 
  $("durationPicker").classList.toggle("locked",locked);
- $("durationPicker").setAttribute("aria-disabled",String(locked));
+
+ $("durationPicker").setAttribute(
+  "aria-disabled",String(locked)
+ );
 
  wheelConfigs.forEach(config=>{
   const el=$(config.id);
+
   el.tabIndex=locked?-1:0;
+
   el.setAttribute("aria-disabled",String(locked));
  });
 
- $("category").disabled=locked||v.mode!=="focus";
- $("note").disabled=locked||v.mode!=="focus";
- $("finishBtn").disabled=storageLocked||!isActive()||v.mode!=="focus";
- $("resetBtn").disabled=storageLocked||v.status==="ready";
+ $("category").disabled=categoryLocked;
+ $("manageCategoryBtn").disabled=categoryLocked;
+ $("categoryFields").disabled=categoryLocked;
+ $("note").disabled=categoryLocked;
+
+ $("finishBtn").disabled=
+ storageLocked||!isActive()||v.mode!=="focus";
+
+ $("resetBtn").disabled=
+ storageLocked||v.status==="ready";
 
  modes.forEach(m=>{
-  $(m+"Mode").classList.toggle("selected",v.mode===m);
-  $(m+"Mode").setAttribute("aria-pressed",String(v.mode===m));
+  $(m+"Mode").classList.toggle(
+   "selected",v.mode===m
+  );
+
+  $(m+"Mode").setAttribute(
+   "aria-pressed",String(v.mode===m)
+  );
+
   $(m+"Mode").disabled=storageLocked;
  });
 
@@ -1251,6 +1753,7 @@ function renderStats(){
  $("allTotal").textContent=durationText(sum(state.history));
 
  const container=$("categoryStats");
+
  container.replaceChildren();
 
  const total=sum(todayItems);
@@ -1260,17 +1763,24 @@ function renderStats(){
   return;
  }
 
- categories.map(c=>({
-  category:c,
-  seconds:sum(todayItems.filter(r=>r.category===c))
- })).filter(r=>r.seconds>0)
+ const grouped=new Map();
+
+ todayItems.forEach(r=>{
+  grouped.set(
+   r.category,
+   (grouped.get(r.category)||0)+r.seconds
+  );
+ });
+
+ [...grouped.entries()]
+ .map(([category,seconds])=>({category,seconds}))
  .sort((a,b)=>b.seconds-a.seconds)
  .forEach(r=>{
   const row=node("div","category-row");
   const top=node("div","category-top");
 
   top.append(
-   node("span","",t(r.category)),
+   node("span","",categoryName(r.category)),
    node("strong","",fullDurationText(r.seconds))
   );
 
@@ -1287,6 +1797,7 @@ function renderStats(){
 
 function renderHistory(){
  const container=$("historyList");
+
  container.replaceChildren();
 
  if(!state.history.length){
@@ -1299,7 +1810,9 @@ function renderHistory(){
   const row=node("div","history-item");
   const left=node("div");
 
-  left.append(node("div","history-title",t(r.category)));
+  left.append(
+   node("div","history-title",categoryName(r.category))
+  );
 
   const date=new Intl.DateTimeFormat(
    state.lang==="ja"?"ja-JP":"en-US",
@@ -1317,9 +1830,12 @@ function renderHistory(){
 
   const right=node("div","history-right");
 
-  right.append(node("strong","",fullDurationText(r.seconds)));
+  right.append(
+   node("strong","",fullDurationText(r.seconds))
+  );
 
   const del=node("button","",t("remove"));
+
   del.onclick=()=>deleteRecord(r.id);
 
   right.append(del);
@@ -1330,29 +1846,29 @@ function renderHistory(){
 
 function render(){
  document.documentElement.lang=state.lang;
- document.body.classList.toggle("light",state.theme==="light");
+
+ document.body.classList.toggle(
+  "light",state.theme==="light"
+ );
 
  $("langBtn").textContent=state.lang==="ja"?"EN":"JP";
- $("themeBtn").textContent=state.theme==="dark"?t("light"):t("dark");
+
+ $("themeBtn").textContent=
+ state.theme==="dark"?t("light"):t("dark");
 
  document.querySelectorAll("[data-t]").forEach(el=>{
   el.textContent=t(el.dataset.t);
  });
 
- $("category").replaceChildren();
+ renderCategories();
 
- categories.forEach(c=>{
-  const opt=node("option","",t(c));
-  opt.value=c;
-  $("category").append(opt);
- });
-
- $("category").value=state.category;
  $("note").value=state.note;
  $("note").placeholder=t("notePlaceholder");
 
  wheelConfigs.forEach(config=>{
-  $(config.id).setAttribute("aria-label",t(config.label));
+  $(config.id).setAttribute(
+   "aria-label",t(config.label)
+  );
  });
 
  syncPicker();
@@ -1364,12 +1880,14 @@ function render(){
 
 function toggleLang(){
  state.lang=state.lang==="ja"?"en":"ja";
+
  save();
  render();
 }
 
 function toggleTheme(){
  state.theme=state.theme==="dark"?"light":"dark";
+
  save();
  render();
 }
@@ -1391,11 +1909,21 @@ function setMode(mode){
 }
 
 function changeCategory(){
- if(isActive()||storageLocked)return;
+ if(categoryEditingLocked())return;
 
- if(categories.includes($("category").value)){
-  state.category=$("category").value;
-  save();
+ const id=$("category").value;
+
+ if(id===NO_CATEGORY||
+  activeCategories().some(c=>c.id===id)){
+
+  const previous=state.category;
+
+  state.category=id;
+
+  if(!save()){
+   state.category=previous;
+   $("category").value=previous;
+  }
  }
 }
 
@@ -1403,6 +1931,7 @@ function changeNote(){
  if(isActive()||storageLocked)return;
 
  state.note=$("note").value;
+
  save();
 }
 
@@ -1428,6 +1957,7 @@ function toggleTimer(){
   v.elapsed=elapsed(now);
   v.startedAt=null;
   v.status="paused";
+
  }else{
   if(v.status==="completed"){
    state.timer=newTimer(v.mode,state.durations[v.mode]);
@@ -1474,6 +2004,7 @@ function completeTimer(natural=false){
  if(!isActive()||storageLocked)return;
 
  const now=Date.now();
+
  const ms=natural?v.duration*1000:elapsed(now);
  const seconds=Math.floor(ms/1000);
 
@@ -1535,6 +2066,7 @@ function checkCompletion(){
 
 function deleteRecord(id){
  if(storageLocked)return;
+
  if(!confirm(t("confirmDelete")))return;
 
  const old=state.history;
@@ -1575,6 +2107,7 @@ function exportData(){
   history:state.history,
   durations:state.durations,
   category:state.category,
+  categoryList:state.categoryList,
   note:state.note,
   sound:state.sound
  };
@@ -1591,6 +2124,7 @@ function exportData(){
  a.download="focus-os-backup-"+backupStamp()+".json";
 
  document.body.append(a);
+
  a.click();
  a.remove();
 
@@ -1621,6 +2155,13 @@ async function importData(event){
    throw new Error("Invalid backup");
   }
 
+  const categoryList=readCategories(data);
+
+  validateCategoryReferences(data,categoryList);
+
+  const selectedCategory=
+  readSelectedCategory(data,categoryList);
+
   if(isActive()){
    toast(t("finishFirst"));
    return;
@@ -1635,15 +2176,13 @@ async function importData(event){
   "seconds":"minutes";
 
   state.history=data.history;
+  state.categoryList=categoryList;
+  state.category=selectedCategory;
 
   modes.forEach(m=>{
    const n=readDuration(data.durations?.[m],unit);
    if(n!==null)state.durations[m]=n;
   });
-
-  if(categories.includes(data.category)){
-   state.category=data.category;
-  }
 
   if(typeof data.note==="string"){
    state.note=data.note.slice(0,200);
